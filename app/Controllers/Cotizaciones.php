@@ -12,7 +12,7 @@ class Cotizaciones extends BaseController
     {
         $cotizaciones = db_connect()->table('cotizaciones c')->select('c.*,p.razon_social,COUNT(dc.id) AS productos')
             ->join('proveedores p', 'p.id = c.proveedor_id')->join('detalle_cotizaciones dc', 'dc.cotizacion_id = c.id', 'left')
-            ->groupBy('c.id')->orderBy('c.valida_hasta', 'DESC')->get()->getResultArray();
+            ->where('p.activo', 1)->groupBy('c.id')->orderBy('c.valida_hasta', 'DESC')->get()->getResultArray();
         return view('cotizaciones/index', ['titulo' => 'Cotizaciones', 'cotizaciones' => $cotizaciones]);
     }
 
@@ -34,7 +34,7 @@ class Cotizaciones extends BaseController
             'plazo_dias' => (int) $this->request->getPost('plazo_dias'),
         ];
         $errores = [];
-        if ((new ProveedorModel())->find($datos['proveedor_id']) === null) {
+        if ((new ProveedorModel())->where('id', $datos['proveedor_id'])->where('activo', 1)->first() === null) {
             $errores['proveedor_id'] = 'Selecciona un proveedor de la lista.';
         }
         if ((new ProductoModel())->where('id', $datos['producto_id'])->where('activo', 1)->first() === null) {

@@ -10,7 +10,8 @@ class Productos extends BaseController
 {
     public function index()
     {
-        return view('productos/index', ['titulo' => 'Productos', 'productos' => (new ProductoModel())->orderBy('prioridad', 'DESC')->orderBy('nombre')->findAll(), 'saldos' => (new InventarioService())->saldos()]);
+        $modelo = new ProductoModel();
+        return view('productos/index', ['titulo' => 'Productos', 'productos' => $modelo->where('activo', 1)->orderBy('prioridad', 'DESC')->orderBy('nombre')->findAll(), 'saldos' => (new InventarioService())->saldos()]);
     }
 
     public function nuevo()

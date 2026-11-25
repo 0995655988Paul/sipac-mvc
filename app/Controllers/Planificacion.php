@@ -116,7 +116,7 @@ class Planificacion extends BaseController
         if ($plan === null) {
             throw PageNotFoundException::forPageNotFound('Plan no encontrado.');
         }
-        $detalles = db_connect()->table('detalles_plan dp')->select('dp.*,pr.codigo,pr.nombre,pr.unidad,pv.razon_social,pv.identificacion_fiscal,dc.precio_unitario,dc.costo_adicional_unitario,dc.plazo_dias')
+        $detalles = db_connect()->table('detalles_plan dp')->select('dp.*,pr.codigo,pr.nombre,pr.unidad,pv.razon_social,pv.identificacion_fiscal,dc.precio_unitario,dc.costo_adicional_unitario,dc.plazo_dias,c.origen AS origen_cotizacion')
             ->join('productos pr', 'pr.id = dp.producto_id')->join('detalle_cotizaciones dc', 'dc.id = dp.detalle_cotizacion_id', 'left')->join('cotizaciones c', 'c.id = dc.cotizacion_id', 'left')->join('proveedores pv', 'pv.id = c.proveedor_id', 'left')->where('dp.plan_id', $id)->get()->getResultArray();
         return view('planificacion/detalle', ['titulo' => 'Detalle del plan', 'plan' => $plan, 'detalles' => $detalles, 'total' => array_sum(array_map(static fn (array $fila): float => (float) $fila['costo_estimado'], $detalles))]);
     }
@@ -128,8 +128,9 @@ class Planificacion extends BaseController
         if ($plan === null || $plan['estado'] !== 'BORRADOR') {
             return redirect()->to(site_url('planificacion/' . $id))->with('error', 'Solo se puede aprobar un borrador existente.');
         }
-        $detalles = $db->table('detalles_plan dp')->select('dp.*,dc.precio_unitario,dc.costo_adicional_unitario,dc.plazo_dias,c.proveedor_id,c.valida_hasta,c.estado')
-            ->join('detalle_cotizaciones dc', 'dc.id = dp.detalle_cotizacion_id', 'left')->join('cotizaciones c', 'c.id = dc.cotizacion_id', 'left')->where('dp.plan_id', $id)->get()->getResultArray();
+        $detalles = $db->table('detalles_plan dp')->select('dp.*,dc.precio_unitario,dc.costo_adicional_unitario,dc.plazo_dias,c.proveedor_id,c.valida_hasta,c.estado,pv.activo AS proveedor_activo')
+            ->join('detalle_cotizaciones dc', 'dc.id = dp.detalle_cotizacion_id', 'left')->join('cotizaciones c', 'c.id = dc.cotizacion_id', 'left')
+            ->join('proveedores pv', 'pv.id = c.proveedor_id', 'left')->where('dp.plan_id', $id)->get()->getResultArray();
         $total = array_sum(array_map(static fn (array $fila): float => (float) $fila['costo_estimado'], $detalles));
         $autorizado = (float) db_connect()->table('presupuestos')->where('id', $plan['presupuesto_id'])->get()->getRow('monto_autorizado');
         $comprometido = (float) db_connect()->table('ordenes_compra')->selectSum('total')->where('presupuesto_id', $plan['presupuesto_id'])->where('estado !=', 'CANCELADA')->get()->getRow('total');
@@ -137,7 +138,7 @@ class Planificacion extends BaseController
             return redirect()->to(site_url('planificacion/' . $id))->with('error', 'La aprobación fue rechazada: el plan supera el presupuesto disponible.');
         }
         foreach ($detalles as $detalle) {
-            if ((int) $detalle['necesidad'] > 0 && ((int) $detalle['cantidad_sugerida'] < 1 || $detalle['proveedor_id'] === null || $detalle['valida_hasta'] < date('Y-m-d') || $detalle['estado'] !== 'VIGENTE')) {
+            if ((int) $detalle['necesidad'] > 0 && ((int) $detalle['cantidad_sugerida'] < 1 || $detalle['proveedor_id'] === null || ! $detalle['proveedor_activo'] || $detalle['valida_hasta'] < date('Y-m-d') || $detalle['estado'] !== 'VIGENTE')) {
                 return redirect()->to(site_url('planificacion/' . $id))->with('error', 'La aprobación fue rechazada: existe una necesidad sin oferta vigente suficiente.');
             }
         }
@@ -178,7 +179,10 @@ class Planificacion extends BaseController
 
     private function cotizacionValida(int $detalleId, int $productoId): ?array
     {
-        return db_connect()->table('detalle_cotizaciones dc')->select('dc.*,c.proveedor_id,c.valida_hasta,c.estado')->join('cotizaciones c', 'c.id = dc.cotizacion_id')->where('dc.id', $detalleId)->where('dc.producto_id', $productoId)->where('c.estado', 'VIGENTE')->where('c.valida_hasta >=', date('Y-m-d'))->get()->getRowArray();
+        return db_connect()->table('detalle_cotizaciones dc')->select('dc.*,c.proveedor_id,c.valida_hasta,c.estado')
+            ->join('cotizaciones c', 'c.id = dc.cotizacion_id')->join('proveedores pv', 'pv.id = c.proveedor_id')
+            ->where('dc.id', $detalleId)->where('dc.producto_id', $productoId)->where('pv.activo', 1)
+            ->where('c.estado', 'VIGENTE')->where('c.valida_hasta >=', date('Y-m-d'))->get()->getRowArray();
     }
 
     private function parsearHistorial(string $texto): array

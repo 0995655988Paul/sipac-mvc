@@ -12,7 +12,7 @@ class Inventario extends BaseController
     {
         $db = db_connect();
         $movimientos = $db->table('movimientos_inventario m')->select('m.*,p.codigo,p.nombre,u.nombre AS usuario')
-            ->join('productos p', 'p.id = m.producto_id')->join('usuarios u', 'u.id = m.usuario_id')->orderBy('m.id', 'DESC')->limit(30)->get()->getResultArray();
+            ->join('productos p', 'p.id = m.producto_id')->join('usuarios u', 'u.id = m.usuario_id')->where('p.activo', 1)->orderBy('m.id', 'DESC')->limit(30)->get()->getResultArray();
         return view('inventario/index', ['titulo' => 'Inventario', 'productos' => (new ProductoModel())->where('activo', 1)->orderBy('nombre')->findAll(), 'saldos' => (new InventarioService())->saldos(), 'movimientos' => $movimientos, 'errores' => []]);
     }
 

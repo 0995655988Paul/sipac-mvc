@@ -1,6 +1,22 @@
 # SIPAC · Administración MVC
 
-Administración web del core aprobado de **SIPAC: Sistema de planificación de compras y análisis de riesgos presupuestarios**. Está construido con PHP 8.2+, CodeIgniter 4 y SQLite, siguiendo MVC y separando controladores, modelos, servicios de dominio y vistas.
+Administración web del core aprobado de **SIPAC: Sistema de planificación de compras y análisis de riesgos presupuestarios**, aplicado al abastecimiento de **recursos de oficina**. Está construido con PHP 8.2+, CodeIgniter 4 y SQLite, siguiendo MVC y separando controladores, modelos, servicios de dominio y vistas.
+
+## Demostración de recursos de oficina
+
+El catálogo incluye escritorios, papel bond A4, sillas de oficina, bolígrafos azules, carpetas archivadoras, grapadoras, cartuchos HP 667 negros y resaltadores. Los saldos iniciales son 15, 8, 12, 80, 25, 6, 4 y 18, respectivamente, en las unidades indicadas para cada producto. Si un producto ya tiene movimientos, el seeder conserva su saldo y su historial.
+
+El directorio contiene tres proveedores reales de Ecuador: **DILIPA**, **SuperPaco (PA-CO Comercial e Industrial S.A.)** y **COMSUCRE**. Sus identidades y contactos públicos se revisaron el 25 de noviembre de 2026.
+
+| Proveedor | RUC | Contacto público | Fuentes |
+| --- | --- | --- | --- |
+| Distribuidora de Libros y Papelería DILIPA Cía. Ltda. | 1790819515001 | online@dilipa.com.ec · 02 240 3946 | [Contacto](https://dilipa.com.ec/contactenos), [identificación del emisor en la BVG](https://bolsadevaloresguayaquil.com/emisores/info-emisor.asp?emicodi=E.Q2) |
+| PA-CO Comercial e Industrial S.A. · SuperPaco | 1790040275001 | servicioalcliente@pa-co.com · 02 399 7500 | [Contacto](https://www.superpaco.com/contact-us), [identificación en política de privacidad](https://www.superpaco.com/politica-de-privacidad-de-datos-personales) |
+| Comercial e Industrial Sucre S.A. COMSUCRE | 0991393757001 | info@comsucre.com · 04 370 4370 | [Contacto](https://comsucre.com.ec/preguntasfrecuentes/), [RUC en listado SENAE, página 19](https://www.aduana.gob.ec/archivos/Boletines/2015/LISTA%20DE%20OCE%20CALIFICADOS.pdf) |
+
+Las **24 ofertas precargadas son ejemplos académicos**, identificados mediante `origen = EJEMPLO` y señalados en Cotizaciones, en el selector de ofertas y en el detalle del plan. Los precios, existencias, plazos y productos ofertados en esos ejemplos no se han confirmado con las empresas y no constituyen cotizaciones oficiales. Las cotizaciones que el usuario registra con el formulario tienen origen `MANUAL`.
+
+Para adaptar una base existente, haz primero un respaldo, ejecuta `php spark migrate --all` y después `php spark db:seed DatabaseSeeder`. Los artículos y proveedores de la demo anterior se desactivan. El catálogo de productos muestra únicamente artículos activos; el directorio de proveedores permite consultar también los inactivos. Sus movimientos, planes aprobados, órdenes y presupuestos se conservan. El inventario y las cotizaciones muestran los recursos activos. Ejecutar nuevamente el seeder no duplica movimientos ni ofertas de ejemplo vigentes.
 
 ## Enlaces de entrega
 
@@ -11,7 +27,7 @@ Administración web del core aprobado de **SIPAC: Sistema de planificación de c
 
 - Inicio de sesión con sesión regenerada, CSRF y contraseñas con `bcrypt`.
 - CRUD de productos con código interno, unidad, stock de seguridad y prioridad.
-- Proveedores ecuatorianos de demostración: PRONACA (Mr. Pollo / Indaves) y La Fabril (La Favorita / Girasol), con RUC validado en **back-end** antes del `INSERT`; el RUC también tiene índice `UNIQUE` en la base.
+- Tres proveedores reales ecuatorianos con datos públicos y RUC validado en **back-end** antes del `INSERT`; el RUC también tiene índice `UNIQUE` en la base. Las cotizaciones de práctica se identifican como ejemplos.
 - Cotizaciones relacionadas con un proveedor y un producto por dropdowns.
 - Inventario con entradas y consumos; el saldo se calcula como entradas menos consumos.
 - Presupuestos mensuales y cálculo de monto disponible.

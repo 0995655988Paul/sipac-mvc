@@ -10,7 +10,12 @@ class Proveedores extends BaseController
 {
     public function index()
     {
-        return view('proveedores/index', ['titulo' => 'Proveedores', 'proveedores' => (new ProveedorModel())->orderBy('razon_social')->findAll()]);
+        $verTodos = $this->request->getGet('estado') === 'todos';
+        $modelo = new ProveedorModel();
+        if (! $verTodos) {
+            $modelo->where('activo', 1);
+        }
+        return view('proveedores/index', ['titulo' => 'Proveedores', 'proveedores' => $modelo->orderBy('razon_social')->findAll(), 'verTodos' => $verTodos]);
     }
 
     public function nuevo()
