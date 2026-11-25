@@ -49,7 +49,7 @@ php spark db:seed DatabaseSeeder
 php spark serve --host 127.0.0.1 --port 8080
 ```
 
-Abre [http://127.0.0.1:8080](http://127.0.0.1:8080).
+Abre [http://127.0.0.1:8080](http://127.0.0.1:8080). También se admite [http://localhost:8080](http://localhost:8080): los formularios y enlaces conservan la dirección utilizada para que el acceso mantenga la misma sesión.
 
 | Usuario | Valor |
 | --- | --- |
@@ -95,7 +95,7 @@ php -l app/Acciones/Planificacion.php
 php -l app/Calculos/RucEcuador.php
 ```
 
-Las pruebas cubren el algoritmo de RUC, la fórmula de necesidad/costo y la recuperación de formularios con tokens antiguos; comprueban también que se rechacen solicitudes AJAX sin token y que los tokens válidos se renueven. Además, el recorrido manual anterior comprueba la relación dependiente y la revalidación de back-end.
+Las pruebas cubren el algoritmo de RUC, la fórmula de necesidad/costo y la recuperación de formularios con tokens antiguos; comprueban también que se rechacen solicitudes AJAX sin token, que los tokens válidos se renueven y que el acceso conserve el dominio local sin aceptar otros dominios. Además, el recorrido manual anterior comprueba la relación dependiente y la revalidación de back-end.
 
 ## Git
 

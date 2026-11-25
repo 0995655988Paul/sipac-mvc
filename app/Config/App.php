@@ -10,10 +10,10 @@ class App extends BaseConfig
     public string $baseURL = 'http://localhost:8080/';
 
     /**
-     * Dominios adicionales permitidos.
+     * Conserva el dominio local en formularios y enlaces para mantener la sesión.
      * @var list<string>
      */
-    public array $allowedHostnames = [];
+    public array $allowedHostnames = ['localhost', '127.0.0.1'];
 
     // Archivo de entrada de la aplicación.
     public string $indexPage = 'index.php';
