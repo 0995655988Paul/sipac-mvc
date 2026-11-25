@@ -2,7 +2,7 @@
 
 namespace Tests\Unit;
 
-use App\Services\RucEcuador;
+use App\Calculos\RucEcuador;
 use PHPUnit\Framework\TestCase;
 
 class RucEcuadorTest extends TestCase

@@ -2,8 +2,8 @@
 
 namespace Tests\Unit;
 
-use App\Services\PlanificacionService;
-use App\Services\PronosticoService;
+use App\Calculos\PlanificacionService;
+use App\Calculos\PronosticoService;
 use PHPUnit\Framework\TestCase;
 
 class PlanificacionServiceTest extends TestCase

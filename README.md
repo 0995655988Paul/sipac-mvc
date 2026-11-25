@@ -73,24 +73,29 @@ La base local se crea en `writable/sipac.db`. El archivo `.env`, la base y las s
 | Capa | Archivos | Responsabilidad |
 | --- | --- | --- |
 | Rutas | `app/Config/Routes.php` | URLs, métodos HTTP, CSRF y sesión |
-| Controladores | `app/Controllers/` | Recibir formularios, autorizar, validar referencias y coordinar |
-| Modelos | `app/Models/` | Persistencia y campos permitidos |
-| Servicios | `app/Services/` | RUC, inventario, pronóstico, necesidad y costo |
-| Vistas | `app/Views/` | Panel, formularios, tablas y dropdown dependiente |
+| Controladores | `app/Acciones/` | Recibir formularios, autorizar, validar referencias y coordinar |
+| Modelos | `app/Datos/` | Persistencia y campos permitidos |
+| Servicios | `app/Calculos/` | RUC, inventario, pronóstico, necesidad y costo |
+| Vistas | `app/Pantallas/` | Panel, formularios, tablas y dropdown dependiente |
+| Filtros | `app/Seguridad/` | Comprobar la sesión, validar formularios y evitar su caché |
 | Migración | `app/Database/Migrations/20261105000001_CrearTablasSIPAC.php` | Tablas, índices y claves foráneas del core |
 | Seeder | `app/Database/Seeds/CatalogoSeeder.php` | Datos ficticios reproducibles para la presentación |
 
 El flujo de planificación está en `Planificacion::guardar`: recibe identificadores de los selects, consulta las entidades relacionadas, verifica que la cotización pertenezca al producto seleccionado, calcula el pronóstico y guarda el plan y sus detalles. `Planificacion::aprobar` vuelve a validar todo dentro de una transacción antes de emitir órdenes.
 
+Las carpetas del código propio tienen nombres en español según su función. Por ejemplo, las pantallas de proveedores están en `app/Pantallas/proveedores/` y sus acciones en `app/Acciones/Proveedores.php`. `Config` y `Database` conservan las convenciones internas de CodeIgniter para configuración, migraciones y datos iniciales.
+
+Los formularios usan tokens CSRF asociados a la sesión propia `sipac_session`. Si un formulario quedó antiguo o cambió la sesión, se rechaza su envío y se vuelve a cargar con un mensaje en español para reintentarlo. Los tokens siguen renovándose tras cada envío válido y las páginas de formularios se sirven con `Cache-Control: no-store`.
+
 ## Pruebas
 
 ```bash
 composer test
-php -l app/Controllers/Planificacion.php
-php -l app/Services/RucEcuador.php
+php -l app/Acciones/Planificacion.php
+php -l app/Calculos/RucEcuador.php
 ```
 
-Las pruebas unitarias cubren el algoritmo de RUC y la fórmula de necesidad/costo. Además, el recorrido manual anterior comprueba la relación dependiente y la revalidación de back-end.
+Las pruebas cubren el algoritmo de RUC, la fórmula de necesidad/costo y la recuperación de formularios con tokens antiguos; comprueban también que se rechacen solicitudes AJAX sin token y que los tokens válidos se renueven. Además, el recorrido manual anterior comprueba la relación dependiente y la revalidación de back-end.
 
 ## Git
 

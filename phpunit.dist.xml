@@ -22,7 +22,7 @@
             <directory suffix=".php">./app</directory>
         </include>
         <exclude>
-            <directory suffix=".php">./app/Views</directory>
+            <directory suffix=".php">./app/Pantallas</directory>
             <file>./app/Config/Routes.php</file>
         </exclude>
     </source>

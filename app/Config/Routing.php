@@ -22,7 +22,7 @@ class Routing extends BaseRouting
     ];
 
     /** Namespace predeterminado de los controladores. */
-    public string $defaultNamespace = 'App\Controllers';
+    public string $defaultNamespace = 'App\Acciones';
 
     /** Controlador predeterminado para las rutas automáticas. */
     public string $defaultController = 'Home';

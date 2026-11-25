@@ -31,6 +31,6 @@ class View extends BaseView
      */
     public array $decorators = [];
 
-    /** Subcarpeta de app/Views para sustituir vistas de paquetes o módulos. */
+    /** Subcarpeta de app/Pantallas para sustituir vistas de paquetes o módulos. */
     public string $appOverridesFolder = 'overrides';
 }

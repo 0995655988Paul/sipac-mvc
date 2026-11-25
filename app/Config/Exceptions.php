@@ -21,7 +21,7 @@ class Exceptions extends BaseConfig
     public array $ignoreCodes = [404];
 
     // Carpeta de las vistas de error.
-    public string $errorViewPath = APPPATH . 'Views/errors';
+    public string $errorViewPath = APPPATH . 'Pantallas/errors';
 
     /**
      * Datos que se ocultan al depurar.

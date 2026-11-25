@@ -4,7 +4,6 @@ namespace Config;
 
 use CodeIgniter\Config\Filters as BaseFilters;
 use CodeIgniter\Filters\Cors;
-use CodeIgniter\Filters\CSRF;
 use CodeIgniter\Filters\DebugToolbar;
 use CodeIgniter\Filters\ForceHTTPS;
 use CodeIgniter\Filters\Honeypot;
@@ -20,8 +19,8 @@ class Filters extends BaseFilters
      * @var array<string, class-string|list<class-string>>
      */
     public array $aliases = [
-        'auth'          => \App\Filters\AuthFilter::class,
-        'csrf'          => CSRF::class,
+        'auth'          => \App\Seguridad\AuthFilter::class,
+        'csrf'          => \App\Seguridad\FormularioFilter::class,
         'toolbar'       => DebugToolbar::class,
         'honeypot'      => Honeypot::class,
         'invalidchars'  => InvalidChars::class,

@@ -21,7 +21,7 @@ class Paths
     public string $testsDirectory = __DIR__ . '/../../tests';
 
     // Carpeta de vistas.
-    public string $viewDirectory = __DIR__ . '/../Views';
+    public string $viewDirectory = __DIR__ . '/../Pantallas';
 
     // Carpeta del archivo .env; debe ser privada.
     public string $envDirectory = __DIR__ . '/../../';

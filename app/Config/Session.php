@@ -15,7 +15,7 @@ class Session extends BaseConfig
     public string $driver = FileHandler::class;
 
     /** Nombre de la cookie de sesión; admite letras minúsculas, números, guion y guion bajo. */
-    public string $cookieName = 'ci_session';
+    public string $cookieName = 'sipac_session';
 
     /** Duración de la sesión en segundos; 0 indica que termina al cerrar el navegador. */
     public int $expiration = 7200;

@@ -2,7 +2,7 @@
 
 namespace App\Database\Seeds;
 
-use App\Services\RucEcuador;
+use App\Calculos\RucEcuador;
 use CodeIgniter\Database\Seeder;
 use RuntimeException;
 use Throwable;
