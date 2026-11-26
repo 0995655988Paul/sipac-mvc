@@ -10,7 +10,7 @@ class Admin extends BaseController
     {
         $db = db_connect();
         $saldos = (new InventarioService())->saldos();
-        $productosActivos = $db->table('productos')->select('id')->where('activo', 1)->get()->getResultArray();
+        $productosActivos = $db->table('productos')->select('id')->where('activo', true)->get()->getResultArray();
         $saldosActivos = array_intersect_key($saldos, array_flip(array_column($productosActivos, 'id')));
         $planes = $db->table('planes_compra p')->select('p.id,p.fecha_generacion,p.estado,b.periodo,b.monto_autorizado')
             ->join('presupuestos b', 'b.id = p.presupuesto_id')->orderBy('p.id', 'DESC')->limit(5)->get()->getResultArray();
@@ -20,8 +20,8 @@ class Admin extends BaseController
         return view('admin/panel', [
             'titulo' => 'Panel de administración',
             'metricas' => [
-                'productos' => $db->table('productos')->where('activo', 1)->countAllResults(),
-                'proveedores' => $db->table('proveedores')->where('activo', 1)->countAllResults(),
+                'productos' => $db->table('productos')->where('activo', true)->countAllResults(),
+                'proveedores' => $db->table('proveedores')->where('activo', true)->countAllResults(),
                 'planes' => $db->table('planes_compra')->countAllResults(),
                 'stock' => array_sum($saldosActivos),
             ],

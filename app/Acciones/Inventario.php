@@ -12,8 +12,8 @@ class Inventario extends BaseController
     {
         $db = db_connect();
         $movimientos = $db->table('movimientos_inventario m')->select('m.*,p.codigo,p.nombre,u.nombre AS usuario')
-            ->join('productos p', 'p.id = m.producto_id')->join('usuarios u', 'u.id = m.usuario_id')->where('p.activo', 1)->orderBy('m.id', 'DESC')->limit(30)->get()->getResultArray();
-        return view('inventario/index', ['titulo' => 'Inventario', 'productos' => (new ProductoModel())->where('activo', 1)->orderBy('nombre')->findAll(), 'saldos' => (new InventarioService())->saldos(), 'movimientos' => $movimientos, 'errores' => []]);
+            ->join('productos p', 'p.id = m.producto_id')->join('usuarios u', 'u.id = m.usuario_id')->where('p.activo', true)->orderBy('m.id', 'DESC')->limit(30)->get()->getResultArray();
+        return view('inventario/index', ['titulo' => 'Inventario', 'productos' => (new ProductoModel())->where('activo', true)->orderBy('nombre')->findAll(), 'saldos' => (new InventarioService())->saldos(), 'movimientos' => $movimientos, 'errores' => []]);
     }
 
     public function guardarMovimiento()
@@ -23,7 +23,7 @@ class Inventario extends BaseController
         $cantidad = (int) $this->request->getPost('cantidad');
         $motivo = trim((string) $this->request->getPost('motivo'));
         $errores = [];
-        if ((new ProductoModel())->where('id', $productoId)->where('activo', 1)->first() === null) {
+        if ((new ProductoModel())->where('id', $productoId)->where('activo', true)->first() === null) {
             $errores['producto_id'] = 'Selecciona un producto activo.';
         }
         if (! in_array($tipo, ['entrada', 'consumo', 'ajuste'], true)) {
@@ -37,7 +37,7 @@ class Inventario extends BaseController
         }
         if ($errores !== []) {
             $this->response->setStatusCode(422);
-            return view('inventario/index', ['titulo' => 'Inventario', 'productos' => (new ProductoModel())->where('activo', 1)->orderBy('nombre')->findAll(), 'saldos' => (new InventarioService())->saldos(), 'movimientos' => [], 'errores' => $errores]);
+            return view('inventario/index', ['titulo' => 'Inventario', 'productos' => (new ProductoModel())->where('activo', true)->orderBy('nombre')->findAll(), 'saldos' => (new InventarioService())->saldos(), 'movimientos' => [], 'errores' => $errores]);
         }
         (new MovimientoInventarioModel())->insert(['producto_id' => $productoId, 'usuario_id' => session('usuario_id'), 'fecha' => date('Y-m-d'), 'tipo' => $tipo, 'cantidad' => $cantidad, 'motivo' => $motivo !== '' ? $motivo : 'Movimiento manual']);
         return redirect()->to(site_url('inventario'))->with('exito', 'Movimiento registrado.');

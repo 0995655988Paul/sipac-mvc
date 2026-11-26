@@ -56,4 +56,28 @@ class App extends BaseConfig
 
     // Activa las restricciones de origen de contenido (CSP).
     public bool $CSPEnabled = false;
+
+    public function __construct()
+    {
+        parent::__construct();
+        $url = (string) env('SIPAC_BASE_URL', '');
+        if ($url !== '') {
+            $partes = parse_url($url);
+            if ($partes === false || ! filter_var($url, FILTER_VALIDATE_URL)
+                || ! in_array($partes['scheme'] ?? '', ['http', 'https'], true)
+                || isset($partes['user']) || isset($partes['query']) || isset($partes['fragment'])) {
+                throw new \RuntimeException('Configura SIPAC_BASE_URL con la dirección pública de SIPAC.');
+            }
+            $this->baseURL = rtrim($url, '/') . '/';
+        }
+        if (Despliegue::esVercel()) {
+            if ($url === '' || ($partes['scheme'] ?? '') !== 'https') {
+                throw new \RuntimeException('SIPAC_BASE_URL debe ser la dirección HTTPS del proyecto en Vercel.');
+            }
+            $this->indexPage = '';
+            $this->forceGlobalSecureRequests = true;
+            $this->registroHabilitado = false;
+            $this->allowedHostnames = [];
+        }
+    }
 }

@@ -10,6 +10,7 @@ class ProductoModel extends Model
     protected $primaryKey = 'id';
     protected $allowedFields = ['codigo', 'nombre', 'unidad', 'stock_seguridad', 'prioridad', 'activo'];
     protected $returnType = 'array';
+    protected array $casts = ['activo' => 'boolean'];
     protected $validationRules = [
         'codigo' => 'required|regex_match[/\A[A-Z0-9][A-Z0-9-]{2,19}\z/]',
         'nombre' => 'required|max_length[120]',

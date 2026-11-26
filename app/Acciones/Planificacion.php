@@ -17,7 +17,7 @@ class Planificacion extends BaseController
     {
         $planes = db_connect()->table('planes_compra p')->select('p.*,b.periodo,b.monto_autorizado,u.nombre AS creador,COUNT(dp.id) AS productos,SUM(dp.costo_estimado) AS total_estimado')
             ->join('presupuestos b', 'b.id = p.presupuesto_id')->join('usuarios u', 'u.id = p.usuario_id')->join('detalles_plan dp', 'dp.plan_id = p.id', 'left')
-            ->groupBy('p.id')->orderBy('p.id', 'DESC')->get()->getResultArray();
+            ->groupBy('p.id,b.periodo,b.monto_autorizado,u.nombre')->orderBy('p.id', 'DESC')->get()->getResultArray();
         return view('planificacion/index', ['titulo' => 'Planificación de compras', 'planes' => $planes]);
     }
 
@@ -26,7 +26,7 @@ class Planificacion extends BaseController
         return view('planificacion/formulario', [
             'titulo' => 'Generar plan de compra',
             'presupuestos' => (new PresupuestoModel())->orderBy('periodo', 'DESC')->findAll(),
-            'productos' => (new ProductoModel())->where('activo', 1)->orderBy('nombre')->findAll(),
+            'productos' => (new ProductoModel())->where('activo', true)->orderBy('nombre')->findAll(),
             'saldos' => (new InventarioService())->saldos(),
             'errores' => [],
             'datos' => ['presupuesto_id' => '', 'fecha_corte' => date('Y-m-d'), 'productos' => [['producto_id' => '', 'historial' => '80, 90, 100']]],
@@ -69,7 +69,7 @@ class Planificacion extends BaseController
                 continue;
             }
             $vistos[$productoId] = true;
-            $producto = $productos->where('id', $productoId)->where('activo', 1)->first();
+            $producto = $productos->where('id', $productoId)->where('activo', true)->first();
             if ($producto === null) {
                 $errores['producto_' . $indice] = 'El producto seleccionado no existe o está inactivo.';
                 continue;
@@ -128,7 +128,7 @@ class Planificacion extends BaseController
         if ($plan === null || $plan['estado'] !== 'BORRADOR') {
             return redirect()->to(site_url('planificacion/' . $id))->with('error', 'Solo se puede aprobar un borrador existente.');
         }
-        $detalles = $db->table('detalles_plan dp')->select('dp.*,dc.precio_unitario,dc.costo_adicional_unitario,dc.plazo_dias,c.proveedor_id,c.valida_hasta,c.estado,pv.activo AS proveedor_activo')
+        $detalles = $db->table('detalles_plan dp')->select('dp.*,dc.precio_unitario,dc.costo_adicional_unitario,dc.plazo_dias,c.proveedor_id,c.valida_hasta,c.estado')->select('CASE WHEN pv.activo THEN 1 ELSE 0 END AS proveedor_activo', false)
             ->join('detalle_cotizaciones dc', 'dc.id = dp.detalle_cotizacion_id', 'left')->join('cotizaciones c', 'c.id = dc.cotizacion_id', 'left')
             ->join('proveedores pv', 'pv.id = c.proveedor_id', 'left')->where('dp.plan_id', $id)->get()->getResultArray();
         $total = array_sum(array_map(static fn (array $fila): float => (float) $fila['costo_estimado'], $detalles));
@@ -174,14 +174,14 @@ class Planificacion extends BaseController
 
     private function formularioConDatos(array $datos, array $errores): string
     {
-        return view('planificacion/formulario', ['titulo' => 'Generar plan de compra', 'presupuestos' => (new PresupuestoModel())->orderBy('periodo', 'DESC')->findAll(), 'productos' => (new ProductoModel())->where('activo', 1)->orderBy('nombre')->findAll(), 'saldos' => (new InventarioService())->saldos(), 'errores' => $errores, 'datos' => $datos]);
+        return view('planificacion/formulario', ['titulo' => 'Generar plan de compra', 'presupuestos' => (new PresupuestoModel())->orderBy('periodo', 'DESC')->findAll(), 'productos' => (new ProductoModel())->where('activo', true)->orderBy('nombre')->findAll(), 'saldos' => (new InventarioService())->saldos(), 'errores' => $errores, 'datos' => $datos]);
     }
 
     private function cotizacionValida(int $detalleId, int $productoId): ?array
     {
         return db_connect()->table('detalle_cotizaciones dc')->select('dc.*,c.proveedor_id,c.valida_hasta,c.estado')
             ->join('cotizaciones c', 'c.id = dc.cotizacion_id')->join('proveedores pv', 'pv.id = c.proveedor_id')
-            ->where('dc.id', $detalleId)->where('dc.producto_id', $productoId)->where('pv.activo', 1)
+            ->where('dc.id', $detalleId)->where('dc.producto_id', $productoId)->where('pv.activo', true)
             ->where('c.estado', 'VIGENTE')->where('c.valida_hasta >=', date('Y-m-d'))->get()->getRowArray();
     }
 

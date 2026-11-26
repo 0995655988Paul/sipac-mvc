@@ -71,11 +71,11 @@ class RecursosOficinaSeeder extends Seeder
         $db->transBegin();
         try {
             // Se archiva la demo anterior sin cambiar el significado de su historial.
-            $db->table('productos')->whereIn('codigo', ['ARROZ-001', 'LIMPI-003'])->update(['activo' => 0]);
+            $db->table('productos')->whereIn('codigo', ['ARROZ-001', 'LIMPI-003'])->update(['activo' => false]);
             $db->table('proveedores')->whereIn('identificacion_fiscal', ['1790319857001', '1390012949001', '1790016919001', '0990004196001'])
-                ->like('correo', '.test', 'before')->update(['activo' => 0]);
+                ->like('correo', '.test', 'before')->update(['activo' => false]);
             $db->table('proveedores')->whereIn('identificacion_fiscal', ['1799000012001', '1799000020001', '1799000039001'])
-                ->like('correo', '.test', 'before')->update(['activo' => 0]);
+                ->like('correo', '.test', 'before')->update(['activo' => false]);
 
             $productoIds = [];
             foreach ($productos as $producto) {
@@ -83,7 +83,7 @@ class RecursosOficinaSeeder extends Seeder
                 if ($existente === null) {
                     $datos = $producto;
                     unset($datos['entrada'], $datos['consumo']);
-                    $db->table('productos')->insert($datos + ['activo' => 1]);
+                    $db->table('productos')->insert($datos + ['activo' => true]);
                     $productoId = (int) $db->insertID();
                 } else {
                     $productoId = (int) $existente['id'];
@@ -113,7 +113,7 @@ class RecursosOficinaSeeder extends Seeder
                 if ($existente === null) {
                     $datos = $proveedor;
                     unset($datos['ofertas']);
-                    $db->table('proveedores')->insert($datos + ['activo' => 1]);
+                    $db->table('proveedores')->insert($datos + ['activo' => true]);
                     $proveedorId = (int) $db->insertID();
                 } else {
                     $proveedorId = (int) $existente['id'];

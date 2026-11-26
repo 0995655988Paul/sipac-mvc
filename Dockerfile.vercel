@@ -1,0 +1,28 @@
+FROM dunglas/frankenphp:1-php8.4-alpine AS base
+WORKDIR /app
+RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
+    && install-php-extensions intl mbstring pgsql pdo_pgsql sqlite3 opcache \
+    && printf 'variables_order = "EGPCS"\n' > "$PHP_INI_DIR/conf.d/sipac.ini"
+
+FROM base AS dependencias
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY composer.json composer.lock ./
+COPY app ./app
+RUN composer install --no-dev --no-interaction --no-progress --no-scripts --no-plugins --optimize-autoloader
+
+FROM base AS aplicacion
+COPY --from=dependencias /app/vendor ./vendor
+COPY --from=dependencias /app/app ./app
+COPY public ./public
+COPY spark ./spark
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY despliegue/iniciar-contenedor.sh /app/iniciar-contenedor.sh
+RUN chmod 755 /app/iniciar-contenedor.sh
+ENV CI_ENVIRONMENT=production \
+    SIPAC_DEPLOYMENT=vercel \
+    SIPAC_WRITABLE_PATH=/tmp/sipac \
+    XDG_CONFIG_HOME=/tmp/caddy/config \
+    XDG_DATA_HOME=/tmp/caddy/data \
+    PORT=80
+ENTRYPOINT ["/app/iniciar-contenedor.sh"]
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]

@@ -25,7 +25,7 @@ class CatalogoSeeder extends Seeder
                 'correo' => $correo,
                 'clave_hash' => password_hash($clave, PASSWORD_BCRYPT),
                 'rol' => 'ADMIN',
-                'activo' => 1,
+                'activo' => true,
             ]);
         }
 

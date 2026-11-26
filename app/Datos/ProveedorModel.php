@@ -10,4 +10,5 @@ class ProveedorModel extends Model
     protected $primaryKey = 'id';
     protected $allowedFields = ['razon_social', 'identificacion_fiscal', 'contacto', 'correo', 'telefono', 'activo'];
     protected $returnType = 'array';
+    protected array $casts = ['activo' => 'boolean'];
 }

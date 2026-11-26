@@ -11,7 +11,7 @@ class Productos extends BaseController
     public function index()
     {
         $modelo = new ProductoModel();
-        return view('productos/index', ['titulo' => 'Productos', 'productos' => $modelo->where('activo', 1)->orderBy('prioridad', 'DESC')->orderBy('nombre')->findAll(), 'saldos' => (new InventarioService())->saldos()]);
+        return view('productos/index', ['titulo' => 'Productos', 'productos' => $modelo->where('activo', true)->orderBy('prioridad', 'DESC')->orderBy('nombre')->findAll(), 'saldos' => (new InventarioService())->saldos()]);
     }
 
     public function nuevo()
@@ -38,7 +38,7 @@ class Productos extends BaseController
     public function eliminar(int $id)
     {
         $this->buscar($id);
-        (new ProductoModel())->update($id, ['activo' => 0]);
+        (new ProductoModel())->update($id, ['activo' => false]);
         return redirect()->to(site_url('productos'))->with('exito', 'Producto desactivado; se conservó su historial.');
     }
 
@@ -51,7 +51,7 @@ class Productos extends BaseController
             'unidad' => trim((string) $this->request->getPost('unidad')),
             'stock_seguridad' => (int) $this->request->getPost('stock_seguridad'),
             'prioridad' => (int) $this->request->getPost('prioridad'),
-            'activo' => 1,
+            'activo' => true,
         ];
         $consulta = $modelo->where('codigo', $datos['codigo']);
         if ($id !== null) {

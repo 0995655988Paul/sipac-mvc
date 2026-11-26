@@ -1,0 +1,12 @@
+.env
+.env.*
+.git/
+vendor/
+writable/
+build/
+tests/
+.vscode/
+.idea/
+.DS_Store
+php_errors.log
+.phpunit.cache/

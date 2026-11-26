@@ -12,7 +12,7 @@ class Cotizaciones extends BaseController
     {
         $cotizaciones = db_connect()->table('cotizaciones c')->select('c.*,p.razon_social,COUNT(dc.id) AS productos')
             ->join('proveedores p', 'p.id = c.proveedor_id')->join('detalle_cotizaciones dc', 'dc.cotizacion_id = c.id', 'left')
-            ->where('p.activo', 1)->groupBy('c.id')->orderBy('c.valida_hasta', 'DESC')->get()->getResultArray();
+            ->where('p.activo', true)->groupBy('c.id,p.razon_social')->orderBy('c.valida_hasta', 'DESC')->get()->getResultArray();
         return view('cotizaciones/index', ['titulo' => 'Cotizaciones', 'cotizaciones' => $cotizaciones]);
     }
 
@@ -34,10 +34,10 @@ class Cotizaciones extends BaseController
             'plazo_dias' => (int) $this->request->getPost('plazo_dias'),
         ];
         $errores = [];
-        if ((new ProveedorModel())->where('id', $datos['proveedor_id'])->where('activo', 1)->first() === null) {
+        if ((new ProveedorModel())->where('id', $datos['proveedor_id'])->where('activo', true)->first() === null) {
             $errores['proveedor_id'] = 'Selecciona un proveedor de la lista.';
         }
-        if ((new ProductoModel())->where('id', $datos['producto_id'])->where('activo', 1)->first() === null) {
+        if ((new ProductoModel())->where('id', $datos['producto_id'])->where('activo', true)->first() === null) {
             $errores['producto_id'] = 'Selecciona un producto activo de la lista.';
         }
         if (! $this->fecha($datos['fecha_emision']) || ! $this->fecha($datos['valida_hasta']) || $datos['valida_hasta'] < $datos['fecha_emision']) {
@@ -69,7 +69,7 @@ class Cotizaciones extends BaseController
 
     private function formulario(array $datos, array $errores): string
     {
-        return view('cotizaciones/formulario', ['titulo' => 'Nueva cotización', 'datos' => $datos, 'errores' => $errores, 'proveedores' => (new ProveedorModel())->where('activo', 1)->orderBy('razon_social')->findAll(), 'productos' => (new ProductoModel())->where('activo', 1)->orderBy('nombre')->findAll()]);
+        return view('cotizaciones/formulario', ['titulo' => 'Nueva cotización', 'datos' => $datos, 'errores' => $errores, 'proveedores' => (new ProveedorModel())->where('activo', true)->orderBy('razon_social')->findAll(), 'productos' => (new ProductoModel())->where('activo', true)->orderBy('nombre')->findAll()]);
     }
 
     private function fecha(string $fecha): bool

@@ -10,4 +10,5 @@ class UsuarioModel extends Model
     protected $primaryKey = 'id';
     protected $allowedFields = ['nombre', 'correo', 'clave_hash', 'rol', 'activo'];
     protected $returnType = 'array';
+    protected array $casts = ['activo' => 'boolean'];
 }

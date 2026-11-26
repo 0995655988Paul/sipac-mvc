@@ -1,0 +1,12 @@
+**
+!app/
+!app/**
+!public/
+!public/**
+!despliegue/
+!despliegue/iniciar-contenedor.sh
+!composer.json
+!composer.lock
+!spark
+!Caddyfile
+!Dockerfile.vercel

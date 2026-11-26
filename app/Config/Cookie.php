@@ -23,7 +23,7 @@ class Cookie extends BaseConfig
     public string $domain = '';
 
     // Envía la cookie solo mediante HTTPS.
-    public bool $secure = false;
+    public bool $secure = ENVIRONMENT === 'production';
 
     // Impide que JavaScript lea la cookie.
     public bool $httponly = true;

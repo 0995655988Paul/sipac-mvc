@@ -5,6 +5,7 @@ namespace Config;
 use CodeIgniter\Config\BaseConfig;
 use CodeIgniter\Session\Handlers\BaseHandler;
 use CodeIgniter\Session\Handlers\FileHandler;
+use CodeIgniter\Session\Handlers\Database\PostgreHandler;
 
 class Session extends BaseConfig
 {
@@ -40,4 +41,14 @@ class Session extends BaseConfig
 
     /** Número máximo de intentos de bloqueo de Redis. */
     public int $lockMaxRetries = 300;
+
+    public function __construct()
+    {
+        parent::__construct();
+        if (config('Database')->default['DBDriver'] === 'Postgre') {
+            $this->driver = PostgreHandler::class;
+            $this->savePath = 'sipac_sesiones';
+            $this->DBGroup = 'default';
+        }
+    }
 }

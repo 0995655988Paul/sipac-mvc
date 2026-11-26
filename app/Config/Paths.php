@@ -25,4 +25,16 @@ class Paths
 
     // Carpeta del archivo .env; debe ser privada.
     public string $envDirectory = __DIR__ . '/../../';
+
+    public function __construct()
+    {
+        // Esta variable se lee antes de cargar .env: se configura en el servidor.
+        $ruta = getenv('SIPAC_WRITABLE_PATH');
+        if (is_string($ruta) && $ruta !== '') {
+            if (! str_starts_with($ruta, '/') || rtrim($ruta, '/') === '' || str_contains($ruta, "\0")) {
+                throw new \RuntimeException('SIPAC_WRITABLE_PATH debe ser una carpeta absoluta.');
+            }
+            $this->writableDirectory = rtrim($ruta, '/');
+        }
+    }
 }

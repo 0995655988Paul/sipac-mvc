@@ -48,7 +48,7 @@ class Home extends BaseController
             $this->response->setStatusCode(422);
             return view('registro', ['datos' => $datos, 'errores' => $errores]);
         }
-        $creado = (new UsuarioModel())->insert($datos + ['clave_hash' => password_hash($password, PASSWORD_BCRYPT), 'rol' => 'ADMIN', 'activo' => 1]);
+        $creado = (new UsuarioModel())->insert($datos + ['clave_hash' => password_hash($password, PASSWORD_BCRYPT), 'rol' => 'ADMIN', 'activo' => true]);
         if ($creado === false) {
             $this->response->setStatusCode(500);
             return view('registro', ['datos' => $datos, 'errores' => ['registro' => 'No se pudo crear la cuenta.']]);
@@ -62,7 +62,7 @@ class Home extends BaseController
         $password = $this->texto('password');
         $registro = null;
         if (strlen($correo) <= 254 && strlen($password) <= 72) {
-            $registro = (new UsuarioModel())->where('correo', $correo)->where('activo', 1)->first();
+            $registro = (new UsuarioModel())->where('correo', $correo)->where('activo', true)->first();
         }
         if ($registro === null || ! password_verify($password, $registro['clave_hash'])) {
             return redirect()->to(site_url('/'))->with('error', 'Correo o contraseña incorrectos.');

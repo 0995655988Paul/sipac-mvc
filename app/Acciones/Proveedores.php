@@ -13,7 +13,7 @@ class Proveedores extends BaseController
         $verTodos = $this->request->getGet('estado') === 'todos';
         $modelo = new ProveedorModel();
         if (! $verTodos) {
-            $modelo->where('activo', 1);
+            $modelo->where('activo', true);
         }
         return view('proveedores/index', ['titulo' => 'Proveedores', 'proveedores' => $modelo->orderBy('razon_social')->findAll(), 'verTodos' => $verTodos]);
     }
@@ -48,7 +48,7 @@ class Proveedores extends BaseController
             'contacto' => trim((string) $this->request->getPost('contacto')),
             'correo' => strtolower(trim((string) $this->request->getPost('correo'))),
             'telefono' => preg_replace('/[\s().-]+/', '', (string) $this->request->getPost('telefono')),
-            'activo' => 1,
+            'activo' => true,
         ];
         $errores = [];
         if (! RucEcuador::esValido($datos['identificacion_fiscal'])) {
