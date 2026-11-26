@@ -13,7 +13,10 @@ class App extends BaseConfig
      * Conserva el dominio local en formularios y enlaces para mantener la sesión.
      * @var list<string>
      */
-    public array $allowedHostnames = ['localhost', '127.0.0.1'];
+    public array $allowedHostnames = ENVIRONMENT === 'production' ? [] : ['localhost', '127.0.0.1'];
+
+    // El registro público crea administradores; solo se permite en la demo local.
+    public bool $registroHabilitado = ENVIRONMENT !== 'production';
 
     // Archivo de entrada de la aplicación.
     public string $indexPage = 'index.php';

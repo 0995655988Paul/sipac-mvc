@@ -3,6 +3,7 @@
 namespace App\Acciones;
 
 use App\Datos\UsuarioModel;
+use CodeIgniter\Exceptions\PageNotFoundException;
 
 class Home extends BaseController
 {
@@ -16,6 +17,9 @@ class Home extends BaseController
 
     public function registro()
     {
+        if (! config('App')->registroHabilitado) {
+            throw PageNotFoundException::forPageNotFound();
+        }
         if (session()->has('usuario_id')) {
             return redirect()->to(site_url('panel'));
         }
@@ -24,6 +28,9 @@ class Home extends BaseController
 
     public function registrar()
     {
+        if (! config('App')->registroHabilitado) {
+            throw PageNotFoundException::forPageNotFound();
+        }
         $datos = ['nombre' => trim($this->texto('nombre')), 'correo' => strtolower(trim($this->texto('correo')))];
         $password = $this->texto('password');
         $confirmacion = $this->texto('confirmar_password');

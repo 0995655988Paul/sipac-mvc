@@ -11,10 +11,19 @@ class CatalogoSeeder extends Seeder
         $db = $this->db;
 
         if ($db->table('usuarios')->countAllResults() === 0) {
+            $correo = 'admin@sipac.local';
+            $clave = 'Admin123!';
+            if (ENVIRONMENT === 'production') {
+                $correo = (string) env('SIPAC_ADMIN_CORREO', '');
+                $clave = (string) env('SIPAC_ADMIN_CLAVE', '');
+                if (! filter_var($correo, FILTER_VALIDATE_EMAIL) || strlen($clave) < 12 || strlen($clave) > 72) {
+                    throw new \RuntimeException('Define SIPAC_ADMIN_CORREO y SIPAC_ADMIN_CLAVE (12–72 caracteres) antes de crear la cuenta de producción.');
+                }
+            }
             $db->table('usuarios')->insert([
                 'nombre' => 'Administrador SIPAC',
-                'correo' => 'admin@sipac.local',
-                'clave_hash' => password_hash('Admin123!', PASSWORD_BCRYPT),
+                'correo' => $correo,
+                'clave_hash' => password_hash($clave, PASSWORD_BCRYPT),
                 'rol' => 'ADMIN',
                 'activo' => 1,
             ]);

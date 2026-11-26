@@ -115,3 +115,5 @@ El código y su historial están publicados en la rama `main` del [repositorio p
 ## Despliegue
 
 Para completar la entrega, se debe publicar la aplicación en un hosting compatible con PHP y SQLite, configurar `app.baseURL` con su URL pública y disponer de almacenamiento persistente para la base. En producción se deben configurar HTTPS, el entorno `production` y credenciales distintas de las utilizadas en la demostración.
+
+Está preparada la [guía de publicación gratuita en HelioHost](despliegue/LEEME.md), la plantilla `.env.production.example` y el generador de un paquete con dependencias: `bash despliegue/preparar-paquete.sh`. El paquete excluye los datos y credenciales locales. En producción el registro público queda deshabilitado y la creación inicial de administrador requiere credenciales privadas. El despliegue sigue pendiente hasta disponer de una cuenta del hosting y verificar su URL pública. El propietario eligió esperar un cupo de Johnny para no utilizar tarjeta.

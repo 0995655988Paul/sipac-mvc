@@ -69,7 +69,9 @@
             </button>
         </form>
 
-        <p class="login__registro">¿No tienes cuenta? <a href="<?= esc(site_url('registro'), 'attr') ?>">Registrar cuenta</a></p>
+        <?php if (config('App')->registroHabilitado): ?>
+            <p class="login__registro">¿No tienes cuenta? <a href="<?= esc(site_url('registro'), 'attr') ?>">Registrar cuenta</a></p>
+        <?php endif; ?>
         <p class="login__seguridad">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
                 <path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3Z" stroke-linejoin="round"/>
