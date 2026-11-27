@@ -22,10 +22,11 @@ Para adaptar una base existente, haz primero un respaldo, ejecuta `php spark mig
 
 - [Video explicativo de la administración MVC en YouTube](https://youtu.be/QndbRGHM18c).
 - [Repositorio público del proyecto en GitHub](https://github.com/0995655988Paul/sipac-mvc).
+- [Aplicación publicada en Vercel](https://sipac-mvc.vercel.app/). La ampliación de departamentos requiere aplicar su migración y publicar esta versión.
 
 ## Qué se puede demostrar
 
-- Inicio de sesión con sesión regenerada, CSRF y contraseñas con `bcrypt`.
+- Inicio de sesión con sesión regenerada, CSRF y contraseñas con `bcrypt`. Perfiles de administrador y departamento, con permisos comprobados en el servidor.
 - CRUD de productos con código interno, unidad, stock de seguridad y prioridad.
 - Tres proveedores reales ecuatorianos con datos públicos y RUC validado en **back-end** antes del `INSERT`; el RUC también tiene índice `UNIQUE` en la base. Las cotizaciones de práctica se identifican como ejemplos.
 - Cotizaciones relacionadas con un proveedor y un producto por dropdowns.
@@ -34,6 +35,37 @@ Para adaptar una base existente, haz primero un respaldo, ejecuta `php spark mig
 - Generación de un plan de 1 a 8 productos con suavización exponencial simple (`alpha = 0.3`).
 - Dropdown dependiente: al elegir un producto, el dropdown de cotizaciones consulta únicamente ofertas vigentes para ese producto. El servidor vuelve a comprobar la relación `detalle_cotizacion_id → producto_id` y su vigencia; nunca se confía en el JavaScript.
 - Revisión y aprobación transaccional: se revalidan presupuesto y cotizaciones, se agrupan órdenes por proveedor y se registra el escenario base aprobado.
+
+## Administrador y departamentos
+
+Cada cuenta con rol `USUARIO` representa un departamento de la institución; el campo `nombre` identifica, por ejemplo, a Secretaría o Sistemas. Las cuentas existentes con rol `ADMIN` se conservan.
+
+| Función | Administrador | Departamento |
+| --- | --- | --- |
+| Consultar el catálogo de productos | Sí | Sí |
+| Crear solicitudes de materiales | Sí | Sí |
+| Consultar solicitudes | Todas | Solo las propias |
+| Aprobar o rechazar solicitudes | Sí | No |
+| Gestionar productos, inventario, proveedores y cotizaciones | Sí | No |
+| Gestionar presupuestos y planes de compra | Sí | No |
+| Crear, editar o desactivar cuentas y cambiar contraseñas | Sí | No |
+| Consultar actividad de las cuentas | Sí | No |
+
+Recorrido:
+
+1. El administrador entra en **Usuarios → Crear cuenta**, indica el nombre del departamento, correo, perfil Departamento y una contraseña inicial de 12–72 caracteres con mayúscula, minúscula, número y símbolo.
+2. El departamento inicia sesión y entra en **Solicitudes → Nueva solicitud**. Selecciona de 1 a 8 productos, cantidades y una justificación.
+3. El administrador revisa la solicitud y registra **APROBADA** o **RECHAZADA**. El rechazo exige un motivo; una solicitud resuelta conserva su resolución.
+4. El departamento consulta el estado y la observación desde su cuenta.
+5. El administrador puede revisar **Usuarios → Actividad**. Se registran accesos, consultas y operaciones realizadas desde la incorporación de esta función; no se registran contraseñas ni cuerpos de formularios.
+
+La aprobación de una solicitud autoriza la necesidad del departamento. La planificación de compra continúa en **Planificación** y la recepción se registra en **Inventario**. Resolver una solicitud no emite por sí mismo una orden de compra ni aumenta existencias.
+
+El filtro de acceso relee la cuenta en cada petición: un cambio de rol o desactivación afecta también a sesiones abiertas. Cambiar la contraseña invalida las sesiones con la contraseña anterior. El administrador no puede quitarse su propio rol ni desactivar su propia cuenta. Las cuentas se desactivan para preservar el historial.
+
+Los archivos principales son `app/Acciones/Usuarios.php`, `app/Acciones/Solicitudes.php`, `app/Seguridad/AuthFilter.php`, `app/Seguridad/AdminFilter.php`, `app/Calculos/ActividadService.php` y las pantallas en `app/Pantallas/usuarios/`, `app/Pantallas/solicitudes/` y `app/Pantallas/departamento/`.
+
+La migración `20261126000002_CrearSolicitudesYActividad` añade `solicitudes_materiales`, `detalles_solicitud` y `actividad_usuarios`; aprovecha el campo `usuarios.rol` existente. En una instalación existente ejecuta `php spark migrate --all` antes de usar esta versión. Conserva las cuentas, el inventario, los presupuestos y los planes existentes.
 
 ## Instalación local
 
@@ -110,12 +142,12 @@ El código y su historial están publicados en la rama `main` del [repositorio p
 | Referencias seleccionadas desde tablas relacionadas | Proveedores, productos y presupuestos se eligen con listas desplegables. En planificación, las cotizaciones se cargan según el producto y el servidor vuelve a validar la relación. |
 | Código versionado y README | Repositorio público con historial Git, instrucciones y pruebas unitarias. |
 | Video explicativo | Enlazado en la sección de entrega. |
-| Sistema desplegado | **Pendiente**. La ejecución actual es local y todavía falta una URL pública del sistema en un hosting. |
+| Sistema desplegado | [SIPAC en Vercel](https://sipac-mvc.vercel.app/), con PostgreSQL en Neon. Las nuevas funciones se publican después de aplicar su migración. |
 
 ## Despliegue
 
-La preparación actual para Vercel está documentada en [despliegue/VERCEL.md](despliegue/VERCEL.md). Incluye un contenedor PHP, conexión PostgreSQL y sesiones compartidas; la versión local continúa usando SQLite. Solo se han realizado correcciones de código y pruebas locales: el sitio todavía no está publicado y queda por validar la imagen Docker.
+La aplicación está publicada en [Vercel](https://sipac-mvc.vercel.app/) con un contenedor PHP y PostgreSQL en Neon. El flujo de publicación y actualización está en [despliegue/VERCEL.md](despliegue/VERCEL.md). La versión local continúa usando SQLite.
 
-Para completar la entrega, se debe publicar la aplicación en un hosting compatible con PHP y SQLite, configurar `app.baseURL` con su URL pública y disponer de almacenamiento persistente para la base. En producción se deben configurar HTTPS, el entorno `production` y credenciales distintas de las utilizadas en la demostración.
+Para incorporar departamentos en una base existente, primero construye la imagen actualizada y ejecuta únicamente las migraciones con la conexión de esa base; después publica el código. La carga inicial de datos no se repite para actualizar. El registro público permanece deshabilitado en Vercel; los administradores crean las cuentas de los departamentos desde Usuarios.
 
-La [guía de HelioHost](despliegue/LEEME.md), la plantilla `.env.production.example` y el paquete `bash despliegue/preparar-paquete.sh` se conservan como alternativa con SQLite. El paquete excluye los datos y credenciales locales. En producción el registro público queda deshabilitado y la creación inicial de administrador requiere credenciales privadas. La publicación sigue pendiente de configurar el hosting elegido y verificar su URL pública.
+Las guías de [HelioHost](despliegue/LEEME.md) y [alwaysdata](despliegue/ALWAYSDATA.md), y el paquete `bash despliegue/preparar-paquete.sh`, se conservan como alternativas con SQLite.

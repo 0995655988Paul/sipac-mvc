@@ -3,12 +3,18 @@
 namespace App\Acciones;
 
 use App\Calculos\InventarioService;
+use App\Seguridad\Permisos;
 
 class Admin extends BaseController
 {
     public function index()
     {
         $db = db_connect();
+        if (! Permisos::esAdministrador()) {
+            $filas = $db->table('solicitudes_materiales')->select('estado,COUNT(*) AS cantidad')
+                ->where('usuario_id', (int) session('usuario_id'))->groupBy('estado')->get()->getResultArray();
+            return view('departamento/panel', ['titulo' => 'Mi departamento', 'conteos' => array_column($filas, 'cantidad', 'estado')]);
+        }
         $saldos = (new InventarioService())->saldos();
         $productosActivos = $db->table('productos')->select('id')->where('activo', true)->get()->getResultArray();
         $saldosActivos = array_intersect_key($saldos, array_flip(array_column($productosActivos, 'id')));

@@ -133,7 +133,7 @@ def main():
                 for ruta in ['/panel', '/productos', '/inventario', '/proveedores', '/cotizaciones', '/presupuestos', '/planificacion']:
                     texto, url = pedir(ruta)
                     assert url.endswith(ruta), ruta + ': se perdió la sesión'
-                    assert 'Usuario: Administrador SIPAC' in texto
+                    assert 'Administrador: Administrador SIPAC' in texto
 
             paneles()
             assert int(sql('SELECT COUNT(*) FROM sipac_sesiones')) > 0

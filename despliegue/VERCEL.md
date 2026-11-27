@@ -1,6 +1,6 @@
 # Código preparado para Vercel
 
-Estado: correcciones de código comprobadas con PHP y PostgreSQL local. **No está publicado**, no se creó ninguna cuenta y no se configuró ninguna base externa.
+Estado: SIPAC está publicado en https://sipac-mvc.vercel.app/ con PostgreSQL en Neon. La ampliación de departamentos, solicitudes y actividad debe migrarse antes de publicar su código actualizado.
 
 La preparación usa el [despliegue PHP con Docker documentado por Vercel](https://vercel.com/kb/guide/deploy-php-on-vercel-with-docker), mediante `Dockerfile.vercel`, FrankenPHP y `Caddyfile`. El repositorio del antiguo adaptador comunitario está archivado; esta preparación utiliza el contenedor documentado por Vercel. Las condiciones y disponibilidad del plan deberán confirmarse con la cuenta al publicar.
 
@@ -13,9 +13,9 @@ La preparación usa el [despliegue PHP con Docker documentado por Vercel](https:
 - Solo registros, caché y otros archivos temporales usan `/tmp/sipac`. El contenedor excluye las bases, sesiones, credenciales y dependencias locales.
 - El registro público permanece cerrado en Vercel. La cuenta inicial requiere credenciales privadas y no se crea automáticamente en cada arranque.
 
-## Variables para la futura publicación
+## Variables de publicación
 
-La plantilla `.env.vercel.example` enumera los valores; los secretos se configurarán en el servidor cuando se autorice la publicación. Las dos variables necesarias para iniciar el contenedor son `SIPAC_BASE_URL` y `SIPAC_DATABASE_URL`. La URL de conexión debe codificar los caracteres especiales de usuario y contraseña según el formato de URL. Las conexiones remotas requieren TLS.
+La plantilla `.env.vercel.example` enumera los valores. En Vercel se configuran como variables de entorno de Production; el archivo privado del Mac sirve para los comandos Docker. Las dos variables necesarias para iniciar el contenedor son `SIPAC_BASE_URL` y `SIPAC_DATABASE_URL`. La URL de conexión debe codificar los caracteres especiales de usuario y contraseña según el formato de URL. Las conexiones remotas requieren TLS.
 
 Las migraciones y la carga inicial se ejecutarán una vez, con las mismas variables y antes de abrir el sitio. El contenedor admite comandos separados:
 
@@ -36,4 +36,26 @@ python3 tests/integration/recorrido_postgre.py --pg-bin /ruta/a/los/binarios/de/
 
 La prueba de integración crea su propio PostgreSQL temporal, accesible solo mediante un socket local. Ejecuta migraciones y datos iniciales, revisa todas las pantallas, inicia sesión, cambia de servidor PHP y carpeta temporal sin perderla, registra consumo y verifica aprobación/rechazo de un plan con proveedor activo/inactivo. Detiene y elimina sus recursos al terminar.
 
-La construcción y ejecución de la imagen Docker siguen pendientes de validación: este equipo no dispone de Docker. La prueba con la URL real también corresponde a la futura etapa de publicación.
+La imagen inicial fue construida y utilizada para migrar y cargar Neon; el acceso publicado se verificó. Los cambios posteriores requieren reconstruirla.
+
+## Actualizar departamentos y permisos en la aplicación existente
+
+Desde la carpeta del proyecto, reconstruye la imagen con el código nuevo y añade las tablas a Neon antes de publicar:
+
+```bash
+docker build -f Dockerfile.vercel -t sipac-vercel .
+docker run --rm --env-file /private/tmp/sipac-vercel.env sipac-vercel php spark migrate --all
+```
+
+La migración añade solicitudes y actividad sin borrar ni recrear los datos existentes. No vuelvas a ejecutar el seeder para esta actualización. El archivo privado con la conexión debe existir en tu Mac y conservar permisos 600.
+
+Después sube los cambios de código a la rama `main` de GitHub. Vercel construirá el despliegue nuevo. Comprueba el inicio de sesión del administrador y **Usuarios → Crear cuenta**. Las cuentas existentes mantienen sus credenciales y su rol.
+
+Pruebas del flujo nuevo, siempre con bases temporales:
+
+```bash
+python3 tests/integration/recorrido_departamentos.py
+python3 tests/integration/recorrido_departamentos.py --pg-bin /ruta/a/los/binarios/de/postgresql
+```
+
+Comprueban creación y edición de cuentas, permisos GET/POST, aislamiento entre departamentos, aprobación y rechazo, actividad y revocación de sesiones. Verifican además que la base SQLite del propietario conserva su huella.

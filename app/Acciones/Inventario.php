@@ -5,6 +5,7 @@ namespace App\Acciones;
 use App\Datos\MovimientoInventarioModel;
 use App\Datos\ProductoModel;
 use App\Calculos\InventarioService;
+use App\Calculos\ActividadService;
 
 class Inventario extends BaseController
 {
@@ -40,6 +41,7 @@ class Inventario extends BaseController
             return view('inventario/index', ['titulo' => 'Inventario', 'productos' => (new ProductoModel())->where('activo', true)->orderBy('nombre')->findAll(), 'saldos' => (new InventarioService())->saldos(), 'movimientos' => [], 'errores' => $errores]);
         }
         (new MovimientoInventarioModel())->insert(['producto_id' => $productoId, 'usuario_id' => session('usuario_id'), 'fecha' => date('Y-m-d'), 'tipo' => $tipo, 'cantidad' => $cantidad, 'motivo' => $motivo !== '' ? $motivo : 'Movimiento manual']);
+        ActividadService::registrar('Registró un movimiento de inventario', 'Producto #' . $productoId . ' · ' . $tipo . ' · cantidad ' . $cantidad);
         return redirect()->to(site_url('inventario'))->with('exito', 'Movimiento registrado.');
     }
 }

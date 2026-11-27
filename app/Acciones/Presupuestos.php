@@ -3,6 +3,7 @@
 namespace App\Acciones;
 
 use App\Datos\PresupuestoModel;
+use App\Calculos\ActividadService;
 
 class Presupuestos extends BaseController
 {
@@ -38,6 +39,7 @@ class Presupuestos extends BaseController
             return view('presupuestos/formulario', ['titulo' => 'Nuevo presupuesto', 'datos' => $datos, 'errores' => $errores]);
         }
         $modelo->insert($datos);
+        ActividadService::registrar('Creó un presupuesto', 'Periodo ' . $datos['periodo']);
         return redirect()->to(site_url('presupuestos'))->with('exito', 'Presupuesto creado.');
     }
 }

@@ -9,6 +9,7 @@ use App\Datos\ProductoModel;
 use App\Calculos\InventarioService;
 use App\Calculos\PlanificacionService;
 use App\Calculos\PronosticoService;
+use App\Calculos\ActividadService;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
 class Planificacion extends BaseController
@@ -106,6 +107,7 @@ class Planificacion extends BaseController
         foreach ($detalles as $detalle) {
             $detalleModel->insert(['plan_id' => $planId, 'producto_id' => $detalle['producto']['id'], 'detalle_cotizacion_id' => $detalle['detalle_cotizacion_id'], 'consumo_estimado' => $detalle['consumo'], 'stock_corte' => $detalle['stock'], 'pendiente_a_tiempo' => 0, 'necesidad' => $detalle['necesidad'], 'cantidad_sugerida' => $detalle['cantidad'], 'costo_estimado' => $detalle['costo'], 'fecha_necesidad' => $detalle['fecha_necesidad'], 'prioridad_snapshot' => $detalle['producto']['prioridad'], 'motivo' => $detalle['motivo']]);
         }
+        ActividadService::registrar('Generó un plan de compra', 'Plan #' . $planId);
         $db->transComplete();
         return redirect()->to(site_url('planificacion/' . $planId))->with('exito', 'Plan generado como borrador. Revísalo antes de aprobarlo.');
     }
@@ -168,6 +170,7 @@ class Planificacion extends BaseController
         }
         $db->table('escenarios')->insert(['plan_id' => $id, 'nombre' => 'Base aprobada', 'variacion_consumo_pct' => 0, 'variacion_precio_pct' => 0, 'retraso_dias' => 0, 'costo_estimado' => $total, 'brecha' => 0, 'resultado_json' => json_encode(['estado' => 'APROBADO', 'total' => $total])]);
         $db->table('planes_compra')->where('id', $id)->update(['estado' => 'APROBADO']);
+        ActividadService::registrar('Aprobó un plan de compra', 'Plan #' . $id);
         $db->transComplete();
         return redirect()->to(site_url('planificacion/' . $id))->with('exito', 'Plan aprobado y órdenes de compra emitidas.');
     }

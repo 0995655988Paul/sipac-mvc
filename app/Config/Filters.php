@@ -20,6 +20,8 @@ class Filters extends BaseFilters
      */
     public array $aliases = [
         'auth'          => \App\Seguridad\AuthFilter::class,
+        'admin'         => \App\Seguridad\AdminFilter::class,
+        'actividad'     => \App\Seguridad\ActividadFilter::class,
         'csrf'          => \App\Seguridad\FormularioFilter::class,
         'toolbar'       => DebugToolbar::class,
         'honeypot'      => Honeypot::class,

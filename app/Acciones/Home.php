@@ -3,6 +3,8 @@
 namespace App\Acciones;
 
 use App\Datos\UsuarioModel;
+use App\Calculos\ActividadService;
+use App\Seguridad\Permisos;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
 class Home extends BaseController
@@ -48,7 +50,7 @@ class Home extends BaseController
             $this->response->setStatusCode(422);
             return view('registro', ['datos' => $datos, 'errores' => $errores]);
         }
-        $creado = (new UsuarioModel())->insert($datos + ['clave_hash' => password_hash($password, PASSWORD_BCRYPT), 'rol' => 'ADMIN', 'activo' => true]);
+        $creado = (new UsuarioModel())->insert($datos + ['clave_hash' => password_hash($password, PASSWORD_BCRYPT), 'rol' => 'USUARIO', 'activo' => true]);
         if ($creado === false) {
             $this->response->setStatusCode(500);
             return view('registro', ['datos' => $datos, 'errores' => ['registro' => 'No se pudo crear la cuenta.']]);
@@ -64,16 +66,19 @@ class Home extends BaseController
         if (strlen($correo) <= 254 && strlen($password) <= 72) {
             $registro = (new UsuarioModel())->where('correo', $correo)->where('activo', true)->first();
         }
-        if ($registro === null || ! password_verify($password, $registro['clave_hash'])) {
+        if ($registro === null || ! in_array($registro['rol'], Permisos::ROLES, true) || ! password_verify($password, $registro['clave_hash'])) {
             return redirect()->to(site_url('/'))->with('error', 'Correo o contraseña incorrectos.');
         }
         session()->regenerate(true);
-        session()->set(['usuario_id' => $registro['id'], 'usuario' => $registro['nombre'], 'rol' => $registro['rol']]);
+        session()->set(['usuario_id' => $registro['id'], 'usuario' => $registro['nombre'], 'rol' => $registro['rol'],
+            'version_acceso' => hash('sha256', $registro['clave_hash'])]);
+        ActividadService::registrar('Inició sesión');
         return redirect()->to(site_url('panel'));
     }
 
     public function salir()
     {
+        ActividadService::registrar('Cerró sesión');
         session()->destroy();
         return redirect()->to(site_url('/'));
     }

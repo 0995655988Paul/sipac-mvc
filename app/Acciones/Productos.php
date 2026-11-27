@@ -3,6 +3,7 @@
 namespace App\Acciones;
 
 use App\Datos\ProductoModel;
+use App\Calculos\ActividadService;
 use App\Calculos\InventarioService;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
@@ -39,6 +40,7 @@ class Productos extends BaseController
     {
         $this->buscar($id);
         (new ProductoModel())->update($id, ['activo' => false]);
+        ActividadService::registrar('Desactivó un producto', 'Producto #' . $id);
         return redirect()->to(site_url('productos'))->with('exito', 'Producto desactivado; se conservó su historial.');
     }
 
@@ -65,6 +67,7 @@ class Productos extends BaseController
             $this->response->setStatusCode(422);
             return $this->formulario($id ? $this->buscar($id) : null, $datos, $errores);
         }
+        ActividadService::registrar($id === null ? 'Creó un producto' : 'Editó un producto', 'Producto #' . ($id ?? $modelo->getInsertID()));
         return redirect()->to(site_url('productos'))->with('exito', 'Producto guardado.');
     }
 

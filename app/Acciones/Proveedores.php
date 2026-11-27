@@ -4,6 +4,7 @@ namespace App\Acciones;
 
 use App\Datos\ProveedorModel;
 use App\Calculos\RucEcuador;
+use App\Calculos\ActividadService;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
 class Proveedores extends BaseController
@@ -80,6 +81,7 @@ class Proveedores extends BaseController
             $this->response->setStatusCode(422);
             return $this->formulario($id ? $this->buscar($id) : null, $datos, $errores);
         }
+        ActividadService::registrar($id === null ? 'Creó un proveedor' : 'Editó un proveedor', 'Proveedor #' . ($id ?? $modelo->getInsertID()));
         return redirect()->to(site_url('proveedores'))->with('exito', 'Proveedor guardado.');
     }
 

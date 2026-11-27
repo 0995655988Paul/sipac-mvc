@@ -5,6 +5,7 @@ namespace App\Acciones;
 use App\Datos\CotizacionModel;
 use App\Datos\ProductoModel;
 use App\Datos\ProveedorModel;
+use App\Calculos\ActividadService;
 
 class Cotizaciones extends BaseController
 {
@@ -63,6 +64,7 @@ class Cotizaciones extends BaseController
         (new CotizacionModel())->insert(['proveedor_id' => $datos['proveedor_id'], 'fecha_emision' => $datos['fecha_emision'], 'valida_hasta' => $datos['valida_hasta'], 'estado' => 'VIGENTE']);
         $cotizacionId = $db->insertID();
         $db->table('detalle_cotizaciones')->insert(['cotizacion_id' => $cotizacionId, 'producto_id' => $datos['producto_id'], 'cantidad_disponible' => $datos['cantidad_disponible'], 'precio_unitario' => $datos['precio_unitario'], 'costo_adicional_unitario' => $datos['costo_adicional_unitario'], 'plazo_dias' => $datos['plazo_dias']]);
+        ActividadService::registrar('Registró una cotización', 'Cotización #' . $cotizacionId);
         $db->transComplete();
         return redirect()->to(site_url('cotizaciones'))->with('exito', 'Cotización guardada y disponible para planificación.');
     }
