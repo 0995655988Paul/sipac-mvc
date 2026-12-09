@@ -1,6 +1,6 @@
 # Código preparado para Vercel
 
-Estado: SIPAC está publicado en https://sipac-mvc.vercel.app/ con PostgreSQL en Neon. La ampliación de departamentos, solicitudes y actividad debe migrarse antes de publicar su código actualizado.
+Estado: SIPAC está publicado en https://sipac-mvc.vercel.app/ con PostgreSQL en Neon. El análisis presupuestario histórico debe migrarse antes de publicar su código actualizado.
 
 La preparación usa el [despliegue PHP con Docker documentado por Vercel](https://vercel.com/kb/guide/deploy-php-on-vercel-with-docker), mediante `Dockerfile.vercel`, FrankenPHP y `Caddyfile`. El repositorio del antiguo adaptador comunitario está archivado; esta preparación utiliza el contenedor documentado por Vercel. Las condiciones y disponibilidad del plan deberán confirmarse con la cuenta al publicar.
 
@@ -59,3 +59,30 @@ python3 tests/integration/recorrido_departamentos.py --pg-bin /ruta/a/los/binari
 ```
 
 Comprueban creación y edición de cuentas, permisos GET/POST, aislamiento entre departamentos, aprobación y rechazo, actividad y revocación de sesiones. Verifican además que la base SQLite del propietario conserva su huella.
+
+## Actualizar el análisis presupuestario histórico
+
+Si el Mac tiene PHP con `pgsql`, se pueden aplicar las migraciones y cargar las referencias sin construir una imagen local:
+
+```bash
+php despliegue/actualizar-neon.php /ruta/privada/sipac-vercel.env
+```
+
+El archivo privado debe incluir `SIPAC_DATABASE_URL=postgresql://...` y `SIPAC_BASE_URL=https://sipac-mvc.vercel.app/`. El comando exige una URL PostgreSQL válida, ejecuta solamente migraciones y `HistorialPresupuestarioSeeder`, y se detiene si falla alguno. No ejecuta el seeder general, no publica código y no utiliza SQLite como alternativa ante una conexión ausente. El archivo no se evalúa como código de shell ni se imprime su conexión.
+
+Reconstruye la imagen actualizada y aplica la migración antes de publicar el código. Usa un archivo privado vigente con la conexión de Neon; `/private/tmp/sipac-vercel.env` es un ejemplo de ubicación temporal y puede haber desaparecido tras reiniciar el Mac.
+
+```bash
+docker build -f Dockerfile.vercel -t sipac-vercel .
+docker run --rm --env-file /ruta/privada/sipac-vercel.env sipac-vercel php spark migrate --all
+docker run --rm --env-file /ruta/privada/sipac-vercel.env sipac-vercel php spark db:seed HistorialPresupuestarioSeeder
+```
+
+La migración añade referencias y evidencia del análisis. El seeder específico carga solamente los históricos simulados de los tres meses anteriores al mes actual; no cambia cuentas, inventario ni compras y puede repetirse sin duplicar sus referencias. No ejecutes el seeder general para esta actualización. Si se necesita otra fecha de referencia, añade `--env SIPAC_HISTORIAL_PERIODO=AAAA-MM` al comando Docker del seeder específico.
+
+Después publica la versión nueva y entra como administrador en **Planificación → Abrir plan**. Un borrador muestra la proyección; una aprobación nueva conserva su análisis. Los planes aprobados anteriormente muestran el resumen actual identificado como tal. La alerta histórica no bloquea compras dentro del presupuesto; el exceso de presupuesto sí se rechaza en el servidor.
+
+```bash
+vendor/bin/phpunit
+python3 tests/integration/recorrido_presupuesto.py --pg-bin /ruta/a/los/binarios/de/postgresql
+```

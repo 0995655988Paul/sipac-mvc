@@ -22,7 +22,7 @@ Para adaptar una base existente, haz primero un respaldo, ejecuta `php spark mig
 
 - [Video explicativo de la administración MVC en YouTube](https://youtu.be/QndbRGHM18c).
 - [Repositorio público del proyecto en GitHub](https://github.com/0995655988Paul/sipac-mvc).
-- [Aplicación publicada en Vercel](https://sipac-mvc.vercel.app/). La ampliación de departamentos requiere aplicar su migración y publicar esta versión.
+- [Aplicación publicada en Vercel](https://sipac-mvc.vercel.app/). El análisis presupuestario histórico requiere aplicar su migración y publicar esta versión.
 
 ## Qué se puede demostrar
 
@@ -35,6 +35,39 @@ Para adaptar una base existente, haz primero un respaldo, ejecuta `php spark mig
 - Generación de un plan de 1 a 8 productos con suavización exponencial simple (`alpha = 0.3`).
 - Dropdown dependiente: al elegir un producto, el dropdown de cotizaciones consulta únicamente ofertas vigentes para ese producto. El servidor vuelve a comprobar la relación `detalle_cotizacion_id → producto_id` y su vigencia; nunca se confía en el JavaScript.
 - Revisión y aprobación transaccional: se revalidan presupuesto y cotizaciones, se agrupan órdenes por proveedor y se registra el escenario base aprobado.
+- Informe del impacto presupuestario, comparación histórica y recomendación explicada antes de aprobar; evidencia conservada al aprobar el plan.
+
+## Impacto presupuestario y comparación histórica
+
+En **Planificación → Abrir plan**, el bloque **Impacto de la compra** muestra presupuesto autorizado, compromisos anteriores, importe del plan, acumulado, saldo y porcentaje utilizado. En un borrador se proyecta el resultado de aprobar. Al aprobar se guarda una copia con sus importes, referencias, umbrales, fecha y versión del método. Esa copia conserva la evidencia de la decisión aunque después se aprueben otras compras. Un plan aprobado antes de esta función muestra un resumen actual del periodo, identificado como tal, sin contar dos veces sus órdenes.
+
+Se evalúa **presupuesto comprometido en órdenes**, no pagos realizados. Las órdenes canceladas no consumen saldo. En PostgreSQL la aprobación bloquea el plan y su presupuesto dentro de la transacción: aprobaciones simultáneas comparten el control del saldo y un mismo plan no genera órdenes duplicadas. Si falla el guardado del análisis, también se revierten las órdenes y el cambio de estado.
+
+Las reglas predeterminadas son:
+
+| Resultado | Criterio |
+| --- | --- |
+| Hay margen disponible | El acumulado cabe en el presupuesto y no alcanza los umbrales de revisión. |
+| Revisar próximas compras | Se utiliza al menos el 80 % del presupuesto o el acumulado supera en más del 20 % el promedio comparable. La alerta no impide aprobar si hay saldo. |
+| Presupuesto agotado | El acumulado utiliza exactamente todo el presupuesto. Este plan cabe, pero no queda margen para nuevas compras. |
+| La compra supera el presupuesto | El acumulado excede el monto autorizado. El servidor rechaza la aprobación. |
+
+Los umbrales y la cantidad de meses se configuran en `app/Config/AnalisisPresupuestario.php`. Son criterios de revisión explicables, no una valoración automática de la necesidad de cada material.
+
+Se consultan los tres meses anteriores al periodo presupuestario. Para el mes en curso se compara hasta el mismo día de cada mes; el día se limita al último disponible en meses cortos. Para presupuestos de meses cerrados o futuros se comparan meses completos. Una orden anticipada se asigna al periodo de su presupuesto. Los meses sin presupuesto no se convierten en cero ni participan en el promedio; un presupuesto registrado sin órdenes tiene importe cero. Un promedio cero permite mostrar la diferencia en dólares, pero no un porcentaje de variación.
+
+Si existen órdenes históricas no canceladas se utilizan exclusivamente los registros de SIPAC. Si no existen y hay referencias de ejemplo, se utiliza exclusivamente la serie simulada, claramente señalada. Los datos registrados y los simulados nunca se mezclan en un mismo promedio.
+
+Para añadir la función a una base existente, respáldala y ejecuta:
+
+```bash
+php spark migrate --all
+php spark db:seed HistorialPresupuestarioSeeder
+```
+
+El seeder específico añade 12 referencias simuladas: cuatro fechas por mes, durante los tres meses anteriores al mes actual, con totales mensuales de $900, $800 y $1.000. Es idempotente y no crea ni cambia órdenes, presupuestos, inventario o cuentas. El periodo de referencia puede indicarse mediante `SIPAC_HISTORIAL_PERIODO=AAAA-MM` antes de ejecutarlo. No hace falta repetir `DatabaseSeeder` para actualizar una instalación existente.
+
+La migración `20261209000001_CrearAnalisisPresupuestarios` añade `referencias_presupuestarias` y `analisis_presupuestarios`. La lógica está en `app/Calculos/AnalisisPresupuestarioService.php` y `app/Calculos/InformePresupuestarioService.php`; la presentación está en `app/Pantallas/planificacion/analisis_presupuestario.php`.
 
 ## Administrador y departamentos
 
@@ -78,6 +111,7 @@ composer install
 cp .env.example .env
 php spark migrate --all
 php spark db:seed DatabaseSeeder
+php spark db:seed HistorialPresupuestarioSeeder
 php spark serve --host 127.0.0.1 --port 8080
 ```
 
@@ -123,11 +157,15 @@ Los formularios usan tokens CSRF asociados a la sesión propia `sipac_session`. 
 
 ```bash
 composer test
+python3 tests/integration/recorrido_presupuesto.py
+python3 tests/integration/recorrido_presupuesto.py --pg-bin /ruta/a/los/binarios/de/postgresql
 php -l app/Acciones/Planificacion.php
 php -l app/Calculos/RucEcuador.php
 ```
 
 Las pruebas cubren el algoritmo de RUC, la fórmula de necesidad/costo y la recuperación de formularios con tokens antiguos; comprueban también que se rechacen solicitudes AJAX sin token, que los tokens válidos se renueven y que el acceso conserve el dominio local sin aceptar otros dominios. Además, el recorrido manual anterior comprueba la relación dependiente y la revalidación de back-end.
+
+El análisis añade pruebas de límites monetarios, umbrales, meses ausentes, promedio cero, meses cortos, cambio de año, separación de fuentes, planes antiguos y evidencia inmutable. El recorrido HTTP usa bases temporales: prueba las alertas, la aprobación, rechazo por saldo, cancelaciones y rollback ante un fallo al guardar la evidencia. Con PostgreSQL comprueba también dos aprobaciones simultáneas desde procesos y sesiones diferentes. La base local del propietario no se utiliza en esos recorridos.
 
 ## Git
 

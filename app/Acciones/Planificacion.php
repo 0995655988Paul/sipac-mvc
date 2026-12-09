@@ -10,6 +10,7 @@ use App\Calculos\InventarioService;
 use App\Calculos\PlanificacionService;
 use App\Calculos\PronosticoService;
 use App\Calculos\ActividadService;
+use App\Calculos\InformePresupuestarioService;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
 class Planificacion extends BaseController
@@ -120,58 +121,81 @@ class Planificacion extends BaseController
         }
         $detalles = db_connect()->table('detalles_plan dp')->select('dp.*,pr.codigo,pr.nombre,pr.unidad,pv.razon_social,pv.identificacion_fiscal,dc.precio_unitario,dc.costo_adicional_unitario,dc.plazo_dias,c.origen AS origen_cotizacion')
             ->join('productos pr', 'pr.id = dp.producto_id')->join('detalle_cotizaciones dc', 'dc.id = dp.detalle_cotizacion_id', 'left')->join('cotizaciones c', 'c.id = dc.cotizacion_id', 'left')->join('proveedores pv', 'pv.id = c.proveedor_id', 'left')->where('dp.plan_id', $id)->get()->getResultArray();
-        return view('planificacion/detalle', ['titulo' => 'Detalle del plan', 'plan' => $plan, 'detalles' => $detalles, 'total' => array_sum(array_map(static fn (array $fila): float => (float) $fila['costo_estimado'], $detalles))]);
+        $total = array_sum(array_map(static fn (array $fila): float => (float) $fila['costo_estimado'], $detalles));
+        return view('planificacion/detalle', ['titulo' => 'Detalle del plan', 'plan' => $plan, 'detalles' => $detalles,
+            'total' => $total, 'analisis' => (new InformePresupuestarioService())->paraPlan($plan, $total)]);
     }
 
     public function aprobar(int $id)
     {
         $db = db_connect();
-        $plan = (new PlanCompraModel())->find($id);
-        if ($plan === null || $plan['estado'] !== 'BORRADOR') {
-            return redirect()->to(site_url('planificacion/' . $id))->with('error', 'Solo se puede aprobar un borrador existente.');
-        }
-        $detalles = $db->table('detalles_plan dp')->select('dp.*,dc.precio_unitario,dc.costo_adicional_unitario,dc.plazo_dias,c.proveedor_id,c.valida_hasta,c.estado')->select('CASE WHEN pv.activo THEN 1 ELSE 0 END AS proveedor_activo', false)
-            ->join('detalle_cotizaciones dc', 'dc.id = dp.detalle_cotizacion_id', 'left')->join('cotizaciones c', 'c.id = dc.cotizacion_id', 'left')
-            ->join('proveedores pv', 'pv.id = c.proveedor_id', 'left')->where('dp.plan_id', $id)->get()->getResultArray();
-        $total = array_sum(array_map(static fn (array $fila): float => (float) $fila['costo_estimado'], $detalles));
-        $autorizado = (float) db_connect()->table('presupuestos')->where('id', $plan['presupuesto_id'])->get()->getRow('monto_autorizado');
-        $comprometido = (float) db_connect()->table('ordenes_compra')->selectSum('total')->where('presupuesto_id', $plan['presupuesto_id'])->where('estado !=', 'CANCELADA')->get()->getRow('total');
-        if ($total > max(0, $autorizado - $comprometido)) {
-            return redirect()->to(site_url('planificacion/' . $id))->with('error', 'La aprobación fue rechazada: el plan supera el presupuesto disponible.');
-        }
-        foreach ($detalles as $detalle) {
-            if ((int) $detalle['necesidad'] > 0 && ((int) $detalle['cantidad_sugerida'] < 1 || $detalle['proveedor_id'] === null || ! $detalle['proveedor_activo'] || $detalle['valida_hasta'] < date('Y-m-d') || $detalle['estado'] !== 'VIGENTE')) {
-                return redirect()->to(site_url('planificacion/' . $id))->with('error', 'La aprobación fue rechazada: existe una necesidad sin oferta vigente suficiente.');
+        $db->transBegin();
+        try {
+            // Se bloquean plan y presupuesto antes de calcular el saldo: dos aprobaciones
+            // simultáneas no pueden utilizar el mismo dinero en PostgreSQL.
+            $bloqueo = $db->getPlatform() === 'Postgre' ? ' FOR UPDATE' : '';
+            $tablaPlanes = $db->escapeIdentifiers($db->prefixTable('planes_compra'));
+            $plan = $db->query("SELECT * FROM {$tablaPlanes} WHERE id = ?" . $bloqueo, [$id])->getRowArray();
+            if ($plan === null || $plan['estado'] !== 'BORRADOR') {
+                $db->transRollback();
+                return redirect()->to(site_url('planificacion/' . $id))->with('error', 'Solo se puede aprobar un borrador existente.');
             }
-        }
-
-        $grupos = [];
-        foreach ($detalles as $detalle) {
-            if ((int) $detalle['cantidad_sugerida'] < 1) {
-                continue;
+            $tablaPresupuestos = $db->escapeIdentifiers($db->prefixTable('presupuestos'));
+            $db->query("SELECT id FROM {$tablaPresupuestos} WHERE id = ?" . $bloqueo, [$plan['presupuesto_id']]);
+            $detalles = $db->table('detalles_plan dp')->select('dp.*,dc.precio_unitario,dc.costo_adicional_unitario,dc.plazo_dias,c.proveedor_id,c.valida_hasta,c.estado')
+                ->select('CASE WHEN pv.activo THEN 1 ELSE 0 END AS proveedor_activo', false)
+                ->join('detalle_cotizaciones dc', 'dc.id = dp.detalle_cotizacion_id', 'left')->join('cotizaciones c', 'c.id = dc.cotizacion_id', 'left')
+                ->join('proveedores pv', 'pv.id = c.proveedor_id', 'left')->where('dp.plan_id', $id)->get()->getResultArray();
+            $total = array_sum(array_map(static fn (array $fila): float => (float) $fila['costo_estimado'], $detalles));
+            $analisis = (new InformePresupuestarioService($db))->paraPlan($plan, $total);
+            if (! $analisis['puede_aprobar']) {
+                $db->transRollback();
+                return redirect()->to(site_url('planificacion/' . $id))->with('error', 'La aprobación fue rechazada: el plan supera el presupuesto disponible o no tiene presupuesto autorizado.');
             }
-            $grupos[(int) $detalle['proveedor_id']][] = $detalle;
-        }
-        $db->transStart();
-        foreach ($grupos as $proveedorId => $filas) {
-            $fechaPrometida = date('Y-m-d');
-            foreach ($filas as $fila) {
-                $prometida = date('Y-m-d', strtotime('+' . (int) $fila['plazo_dias'] . ' days'));
-                if ($prometida > $fechaPrometida) {
-                    $fechaPrometida = $prometida;
+            foreach ($detalles as $detalle) {
+                if ((int) $detalle['necesidad'] > 0 && ((int) $detalle['cantidad_sugerida'] < 1 || $detalle['proveedor_id'] === null || ! $detalle['proveedor_activo'] || $detalle['valida_hasta'] < date('Y-m-d') || $detalle['estado'] !== 'VIGENTE')) {
+                    $db->transRollback();
+                    return redirect()->to(site_url('planificacion/' . $id))->with('error', 'La aprobación fue rechazada: existe una necesidad sin oferta vigente suficiente.');
                 }
             }
-            $totalProveedor = array_sum(array_map(static fn (array $fila): float => (float) $fila['costo_estimado'], $filas));
-            $db->table('ordenes_compra')->insert(['proveedor_id' => $proveedorId, 'presupuesto_id' => $plan['presupuesto_id'], 'plan_id' => $id, 'aprobado_por' => session('usuario_id'), 'fecha_emision' => date('Y-m-d'), 'fecha_prometida' => $fechaPrometida, 'estado' => 'EMITIDA', 'total' => $totalProveedor]);
-            $ordenId = $db->insertID();
-            foreach ($filas as $fila) {
-                $db->table('detalles_orden')->insert(['orden_id' => $ordenId, 'producto_id' => $fila['producto_id'], 'cantidad' => $fila['cantidad_sugerida'], 'precio_unitario' => $fila['precio_unitario'], 'costo_adicional_unitario' => $fila['costo_adicional_unitario']]);
+            $grupos = [];
+            foreach ($detalles as $detalle) {
+                if ((int) $detalle['cantidad_sugerida'] > 0) {
+                    $grupos[(int) $detalle['proveedor_id']][] = $detalle;
+                }
             }
+            foreach ($grupos as $proveedorId => $filas) {
+                $fechaPrometida = date('Y-m-d');
+                foreach ($filas as $fila) {
+                    $prometida = date('Y-m-d', strtotime('+' . (int) $fila['plazo_dias'] . ' days'));
+                    if ($prometida > $fechaPrometida) {
+                        $fechaPrometida = $prometida;
+                    }
+                }
+                $totalProveedor = array_sum(array_map(static fn (array $fila): float => (float) $fila['costo_estimado'], $filas));
+                $db->table('ordenes_compra')->insert(['proveedor_id' => $proveedorId, 'presupuesto_id' => $plan['presupuesto_id'], 'plan_id' => $id, 'aprobado_por' => session('usuario_id'), 'fecha_emision' => date('Y-m-d'), 'fecha_prometida' => $fechaPrometida, 'estado' => 'EMITIDA', 'total' => $totalProveedor]);
+                $ordenId = $db->insertID();
+                foreach ($filas as $fila) {
+                    $db->table('detalles_orden')->insert(['orden_id' => $ordenId, 'producto_id' => $fila['producto_id'], 'cantidad' => $fila['cantidad_sugerida'], 'precio_unitario' => $fila['precio_unitario'], 'costo_adicional_unitario' => $fila['costo_adicional_unitario']]);
+                }
+            }
+            $analisis['tipo'] = 'APROBACION';
+            $db->table('analisis_presupuestarios')->insert(['plan_id' => $id, 'usuario_id' => session('usuario_id'),
+                'fecha' => $analisis['fecha_analisis'], 'version_metodo' => $analisis['version'],
+                'resultado_json' => json_encode($analisis, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+            $db->table('escenarios')->insert(['plan_id' => $id, 'nombre' => 'Base aprobada', 'variacion_consumo_pct' => 0, 'variacion_precio_pct' => 0, 'retraso_dias' => 0, 'costo_estimado' => $total, 'brecha' => 0, 'resultado_json' => json_encode(['estado' => 'APROBADO', 'total' => $total])]);
+            $db->table('planes_compra')->where('id', $id)->update(['estado' => 'APROBADO']);
+            ActividadService::registrar('Aprobó un plan de compra', 'Plan #' . $id);
+            if (! $db->transStatus()) {
+                throw new \RuntimeException('No se pudo registrar la aprobación completa del plan.');
+            }
+            if (! $db->transCommit()) {
+                throw new \RuntimeException('No se pudo confirmar la aprobación del plan.');
+            }
+        } catch (\Throwable $error) {
+            $db->transRollback();
+            throw $error;
         }
-        $db->table('escenarios')->insert(['plan_id' => $id, 'nombre' => 'Base aprobada', 'variacion_consumo_pct' => 0, 'variacion_precio_pct' => 0, 'retraso_dias' => 0, 'costo_estimado' => $total, 'brecha' => 0, 'resultado_json' => json_encode(['estado' => 'APROBADO', 'total' => $total])]);
-        $db->table('planes_compra')->where('id', $id)->update(['estado' => 'APROBADO']);
-        ActividadService::registrar('Aprobó un plan de compra', 'Plan #' . $id);
-        $db->transComplete();
         return redirect()->to(site_url('planificacion/' . $id))->with('exito', 'Plan aprobado y órdenes de compra emitidas.');
     }
 
