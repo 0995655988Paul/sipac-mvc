@@ -20,6 +20,8 @@ $routes->group('', ['filter' => ['auth', 'csrf', 'actividad']], static function 
     $routes->get('solicitudes/(:num)', 'Solicitudes::detalle/$1');
 
     $routes->group('', ['filter' => 'admin'], static function (RouteCollection $routes) {
+        $routes->get('solicitudes/(:num)/cotizar', 'Solicitudes::cotizar/$1');
+        $routes->post('solicitudes/(:num)/plan', 'Solicitudes::prepararPlan/$1');
         $routes->post('solicitudes/(:num)/resolver', 'Solicitudes::resolver/$1');
         $routes->get('usuarios', 'Usuarios::index');
         $routes->get('usuarios/nuevo', 'Usuarios::nuevo');

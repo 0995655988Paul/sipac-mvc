@@ -11,6 +11,7 @@ use App\Calculos\PlanificacionService;
 use App\Calculos\PronosticoService;
 use App\Calculos\ActividadService;
 use App\Calculos\InformePresupuestarioService;
+use App\Calculos\CotizacionSolicitudService;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
 class Planificacion extends BaseController
@@ -122,18 +123,43 @@ class Planificacion extends BaseController
         $detalles = db_connect()->table('detalles_plan dp')->select('dp.*,pr.codigo,pr.nombre,pr.unidad,pv.razon_social,pv.identificacion_fiscal,dc.precio_unitario,dc.costo_adicional_unitario,dc.plazo_dias,c.origen AS origen_cotizacion')
             ->join('productos pr', 'pr.id = dp.producto_id')->join('detalle_cotizaciones dc', 'dc.id = dp.detalle_cotizacion_id', 'left')->join('cotizaciones c', 'c.id = dc.cotizacion_id', 'left')->join('proveedores pv', 'pv.id = c.proveedor_id', 'left')->where('dp.plan_id', $id)->get()->getResultArray();
         $total = array_sum(array_map(static fn (array $fila): float => (float) $fila['costo_estimado'], $detalles));
+        $cotizacionSolicitud = $this->cotizacionSolicitud($id);
+        if ($cotizacionSolicitud !== null && $plan['estado'] === 'APROBADO') {
+            $detalles = $cotizacionSolicitud['detalles'];
+            foreach ($detalles as &$detalle) {
+                $detalle['origen_cotizacion'] = $detalle['origen'];
+            }
+            unset($detalle);
+        }
         return view('planificacion/detalle', ['titulo' => 'Detalle del plan', 'plan' => $plan, 'detalles' => $detalles,
-            'total' => $total, 'analisis' => (new InformePresupuestarioService())->paraPlan($plan, $total)]);
+            'total' => $total, 'analisis' => $plan['estado'] === 'RECHAZADO' ? null : (new InformePresupuestarioService())->paraPlan($plan, $total),
+            'cotizacionSolicitud' => $cotizacionSolicitud]);
     }
 
     public function aprobar(int $id)
     {
         $db = db_connect();
+        $servicioSolicitud = new CotizacionSolicitudService($db);
+        $vinculo = $servicioSolicitud->porPlan($id);
+        $observacion = $this->request->getPost('observacion');
+        $observacion = is_string($observacion) ? trim($observacion) : '';
+        if (mb_strlen($observacion) > 1000) {
+            return redirect()->to(site_url('planificacion/' . $id))->with('error', 'La observación admite hasta 1000 caracteres.');
+        }
         $db->transBegin();
         try {
             // Se bloquean plan y presupuesto antes de calcular el saldo: dos aprobaciones
             // simultáneas no pueden utilizar el mismo dinero en PostgreSQL.
             $bloqueo = $db->getPlatform() === 'Postgre' ? ' FOR UPDATE' : '';
+            // Preparar, modificar, rechazar y aprobar siguen el mismo orden de bloqueo.
+            if ($vinculo !== null) {
+                $tablaSolicitud = $db->escapeIdentifiers($db->prefixTable('solicitudes_materiales'));
+                $solicitud = $db->query("SELECT * FROM {$tablaSolicitud} WHERE id = ?" . $bloqueo, [$vinculo['solicitud_id']])->getRowArray();
+                if ($solicitud === null || $solicitud['estado'] !== 'PENDIENTE') {
+                    $db->transRollback();
+                    return redirect()->to(site_url('planificacion/' . $id))->with('error', 'La solicitud ya fue resuelta.');
+                }
+            }
             $tablaPlanes = $db->escapeIdentifiers($db->prefixTable('planes_compra'));
             $plan = $db->query("SELECT * FROM {$tablaPlanes} WHERE id = ?" . $bloqueo, [$id])->getRowArray();
             if ($plan === null || $plan['estado'] !== 'BORRADOR') {
@@ -142,10 +168,21 @@ class Planificacion extends BaseController
             }
             $tablaPresupuestos = $db->escapeIdentifiers($db->prefixTable('presupuestos'));
             $db->query("SELECT id FROM {$tablaPresupuestos} WHERE id = ?" . $bloqueo, [$plan['presupuesto_id']]);
-            $detalles = $db->table('detalles_plan dp')->select('dp.*,dc.precio_unitario,dc.costo_adicional_unitario,dc.plazo_dias,c.proveedor_id,c.valida_hasta,c.estado')
+            $idsOfertas = $db->table('detalles_plan')->select('detalle_cotizacion_id')->where('plan_id', $id)
+                ->where('detalle_cotizacion_id !=', null)->get()->getResultArray();
+            if ($bloqueo !== '' && $idsOfertas !== []) {
+                $consulta = $db->table('detalle_cotizaciones dc')->select('dc.id')
+                    ->join('cotizaciones c', 'c.id = dc.cotizacion_id')->join('proveedores pv', 'pv.id = c.proveedor_id')
+                    ->join('productos pr', 'pr.id = dc.producto_id')
+                    ->whereIn('dc.id', array_column($idsOfertas, 'detalle_cotizacion_id'))->orderBy('dc.id')->getCompiledSelect();
+                $db->query($consulta . ' FOR UPDATE');
+            }
+            $detalles = $db->table('detalles_plan dp')->select('dp.*,dc.precio_unitario,dc.costo_adicional_unitario,dc.cantidad_disponible,dc.producto_id AS producto_oferta,dc.plazo_dias,c.proveedor_id,c.fecha_emision,c.valida_hasta,c.estado')
                 ->select('CASE WHEN pv.activo THEN 1 ELSE 0 END AS proveedor_activo', false)
+                ->select('CASE WHEN pr.activo THEN 1 ELSE 0 END AS producto_activo', false)
                 ->join('detalle_cotizaciones dc', 'dc.id = dp.detalle_cotizacion_id', 'left')->join('cotizaciones c', 'c.id = dc.cotizacion_id', 'left')
-                ->join('proveedores pv', 'pv.id = c.proveedor_id', 'left')->where('dp.plan_id', $id)->get()->getResultArray();
+                ->join('proveedores pv', 'pv.id = c.proveedor_id', 'left')->join('productos pr', 'pr.id = dp.producto_id')
+                ->where('dp.plan_id', $id)->get()->getResultArray();
             $total = array_sum(array_map(static fn (array $fila): float => (float) $fila['costo_estimado'], $detalles));
             $analisis = (new InformePresupuestarioService($db))->paraPlan($plan, $total);
             if (! $analisis['puede_aprobar']) {
@@ -153,9 +190,18 @@ class Planificacion extends BaseController
                 return redirect()->to(site_url('planificacion/' . $id))->with('error', 'La aprobación fue rechazada: el plan supera el presupuesto disponible o no tiene presupuesto autorizado.');
             }
             foreach ($detalles as $detalle) {
-                if ((int) $detalle['necesidad'] > 0 && ((int) $detalle['cantidad_sugerida'] < 1 || $detalle['proveedor_id'] === null || ! $detalle['proveedor_activo'] || $detalle['valida_hasta'] < date('Y-m-d') || $detalle['estado'] !== 'VIGENTE')) {
+                if (! $detalle['producto_activo'] || ((int) $detalle['necesidad'] > 0 && ((int) $detalle['cantidad_sugerida'] < 1
+                    || $detalle['proveedor_id'] === null || ! $detalle['proveedor_activo'] || $detalle['fecha_emision'] > date('Y-m-d')
+                    || $detalle['valida_hasta'] < date('Y-m-d') || $detalle['estado'] !== 'VIGENTE'
+                    || (int) $detalle['producto_oferta'] !== (int) $detalle['producto_id']
+                    || (int) $detalle['cantidad_disponible'] < (int) $detalle['cantidad_sugerida']))) {
                     $db->transRollback();
                     return redirect()->to(site_url('planificacion/' . $id))->with('error', 'La aprobación fue rechazada: existe una necesidad sin oferta vigente suficiente.');
+                }
+                if ((int) $detalle['cantidad_sugerida'] > 0 && abs(PlanificacionService::costo((int) $detalle['cantidad_sugerida'],
+                    (float) $detalle['precio_unitario'], (float) $detalle['costo_adicional_unitario']) - (float) $detalle['costo_estimado']) > 0.005) {
+                    $db->transRollback();
+                    return redirect()->to(site_url('planificacion/' . $id))->with('error', 'El precio cambió. Modifica la cotización y revisa nuevamente el total antes de aprobar.');
                 }
             }
             $grupos = [];
@@ -185,6 +231,15 @@ class Planificacion extends BaseController
                 'resultado_json' => json_encode($analisis, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
             $db->table('escenarios')->insert(['plan_id' => $id, 'nombre' => 'Base aprobada', 'variacion_consumo_pct' => 0, 'variacion_precio_pct' => 0, 'retraso_dias' => 0, 'costo_estimado' => $total, 'brecha' => 0, 'resultado_json' => json_encode(['estado' => 'APROBADO', 'total' => $total])]);
             $db->table('planes_compra')->where('id', $id)->update(['estado' => 'APROBADO']);
+            if ($vinculo !== null) {
+                $cotizacion = $servicioSolicitud->paraSolicitud((int) $vinculo['solicitud_id']);
+                $cotizacion['fecha_aprobacion'] = date('Y-m-d H:i:s');
+                $db->table('cotizaciones_solicitud')->where('id', $vinculo['id'])->update([
+                    'resultado_json' => json_encode($cotizacion, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR)]);
+                $db->table('solicitudes_materiales')->where('id', $vinculo['solicitud_id'])->update(['estado' => 'APROBADA',
+                    'observacion' => $observacion, 'resuelto_por' => (int) session('usuario_id'), 'fecha_resolucion' => $cotizacion['fecha_aprobacion']]);
+                ActividadService::registrar('Aprobó la solicitud y su cotización', 'Solicitud #' . $vinculo['solicitud_id'] . ' · Plan #' . $id);
+            }
             ActividadService::registrar('Aprobó un plan de compra', 'Plan #' . $id);
             if (! $db->transStatus()) {
                 throw new \RuntimeException('No se pudo registrar la aprobación completa del plan.');
@@ -196,7 +251,14 @@ class Planificacion extends BaseController
             $db->transRollback();
             throw $error;
         }
-        return redirect()->to(site_url('planificacion/' . $id))->with('exito', 'Plan aprobado y órdenes de compra emitidas.');
+        return redirect()->to(site_url('planificacion/' . $id))->with('exito', $grupos === [] ? 'Plan aprobado: las existencias cubren la demanda y no fue necesario emitir órdenes.' : 'Plan aprobado y órdenes de compra emitidas.');
+    }
+
+    private function cotizacionSolicitud(int $planId): ?array
+    {
+        $servicio = new CotizacionSolicitudService();
+        $vinculo = $servicio->porPlan($planId);
+        return $vinculo === null ? null : $servicio->paraSolicitud((int) $vinculo['solicitud_id']);
     }
 
     private function formularioConDatos(array $datos, array $errores): string

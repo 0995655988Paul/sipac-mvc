@@ -3,6 +3,8 @@
 namespace App\Acciones;
 
 use App\Calculos\ActividadService;
+use App\Calculos\CotizacionSolicitudService;
+use App\Calculos\InventarioService;
 use App\Datos\ProductoModel;
 use App\Seguridad\Permisos;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -81,9 +83,52 @@ class Solicitudes extends BaseController
     public function detalle(int $id)
     {
         $solicitud = $this->buscar($id);
-        $detalles = db_connect()->table('detalles_solicitud d')->select('d.*,p.codigo,p.nombre,p.unidad')
-            ->join('productos p', 'p.id = d.producto_id')->where('d.solicitud_id', $id)->get()->getResultArray();
-        return view('solicitudes/detalle', ['titulo' => 'Solicitud #' . $id, 'solicitud' => $solicitud, 'detalles' => $detalles]);
+        $servicio = new CotizacionSolicitudService();
+        return view('solicitudes/detalle', ['titulo' => 'Solicitud #' . $id, 'solicitud' => $solicitud,
+            'detalles' => $servicio->detalles($id), 'cotizacion' => $servicio->paraSolicitud($id)]);
+    }
+
+    public function cotizar(int $id)
+    {
+        $solicitud = $this->buscar($id);
+        if ($solicitud['estado'] !== 'PENDIENTE') {
+            return redirect()->to(site_url('solicitudes/' . $id))->with('error', 'Solo se pueden cotizar solicitudes pendientes.');
+        }
+        return $this->formularioCotizacion($solicitud);
+    }
+
+    public function prepararPlan(int $id)
+    {
+        $solicitud = $this->buscar($id);
+        $cantidades = $this->request->getPost('cantidades');
+        $selecciones = $this->request->getPost('selecciones');
+        $datos = ['presupuesto_id' => $this->request->getPost('presupuesto_id'),
+            'cantidades' => is_array($cantidades) ? $cantidades : [], 'selecciones' => is_array($selecciones) ? $selecciones : []];
+        $db = db_connect();
+        $db->transBegin();
+        try {
+            $tabla = $db->escapeIdentifiers($db->prefixTable('solicitudes_materiales'));
+            $bloqueo = $db->getPlatform() === 'Postgre' ? ' FOR UPDATE' : '';
+            $actual = $db->query("SELECT * FROM {$tabla} WHERE id = ?" . $bloqueo, [$id])->getRowArray();
+            if ($actual === null || $actual['estado'] !== 'PENDIENTE') {
+                throw new \InvalidArgumentException('La solicitud ya fue resuelta y no puede modificarse.');
+            }
+            $valor = $datos['presupuesto_id'];
+            $presupuestoId = is_scalar($valor) ? (int) filter_var($valor, FILTER_VALIDATE_INT) : 0;
+            $planId = (new CotizacionSolicitudService($db))->preparar($id, (int) session('usuario_id'), $presupuestoId, $datos['cantidades'], $datos['selecciones']);
+            ActividadService::registrar('Preparó o modificó la cotización de una solicitud', 'Solicitud #' . $id . ' · Plan #' . $planId);
+            if (! $db->transStatus() || ! $db->transCommit()) {
+                throw new \RuntimeException('No se pudo guardar la cotización completa.');
+            }
+        } catch (\InvalidArgumentException $error) {
+            $db->transRollback();
+            $this->response->setStatusCode(422);
+            return $this->formularioCotizacion($solicitud, $datos, [$error->getMessage()]);
+        } catch (\Throwable $error) {
+            $db->transRollback();
+            throw $error;
+        }
+        return redirect()->to(site_url('planificacion/' . $planId))->with('exito', 'Cotización guardada como borrador. Revisa el impacto presupuestario antes de aprobar.');
     }
 
     public function resolver(int $id)
@@ -91,27 +136,65 @@ class Solicitudes extends BaseController
         $estado = $this->request->getPost('estado');
         $observacion = $this->request->getPost('observacion');
         $observacion = is_string($observacion) ? trim($observacion) : '';
-        if (! in_array($estado, ['APROBADA', 'RECHAZADA'], true) || mb_strlen($observacion) > 1000
-            || ($estado === 'RECHAZADA' && mb_strlen($observacion) < 10)) {
-            return redirect()->to(site_url('solicitudes/' . $id))->with('error', 'Selecciona una resolución válida. Para rechazar, explica el motivo con al menos 10 caracteres.');
+        if ($estado === 'APROBADA') {
+            return redirect()->to(site_url('solicitudes/' . $id . '/cotizar'))->with('error', 'Prepara y revisa el plan para aprobar la solicitud con proveedores y presupuesto.');
+        }
+        if ($estado !== 'RECHAZADA' || mb_strlen($observacion) > 1000 || mb_strlen($observacion) < 10) {
+            return redirect()->to(site_url('solicitudes/' . $id))->with('error', 'Para rechazar, explica el motivo usando entre 10 y 1000 caracteres.');
         }
         $db = db_connect();
-        $db->transStart();
-        $tabla = $db->escapeIdentifiers($db->prefixTable('solicitudes_materiales'));
-        $bloqueo = $db->getPlatform() === 'Postgre' ? ' FOR UPDATE' : '';
-        $solicitud = $db->query("SELECT * FROM {$tabla} WHERE id = ?" . $bloqueo, [$id])->getRowArray();
-        if ($solicitud === null || $solicitud['estado'] !== 'PENDIENTE') {
+        $db->transBegin();
+        try {
+            $tabla = $db->escapeIdentifiers($db->prefixTable('solicitudes_materiales'));
+            $bloqueo = $db->getPlatform() === 'Postgre' ? ' FOR UPDATE' : '';
+            $solicitud = $db->query("SELECT * FROM {$tabla} WHERE id = ?" . $bloqueo, [$id])->getRowArray();
+            if ($solicitud === null || $solicitud['estado'] !== 'PENDIENTE') {
+                $db->transRollback();
+                return redirect()->to(site_url('solicitudes'))->with('error', 'Solo se pueden resolver solicitudes pendientes.');
+            }
+            $vinculo = $db->table('cotizaciones_solicitud')->where('solicitud_id', $id)->get()->getRowArray();
+            if ($vinculo !== null) {
+                $tablaPlan = $db->escapeIdentifiers($db->prefixTable('planes_compra'));
+                $plan = $db->query("SELECT * FROM {$tablaPlan} WHERE id = ?" . $bloqueo, [$vinculo['plan_id']])->getRowArray();
+                if ($plan === null || $plan['estado'] !== 'BORRADOR') {
+                    throw new \RuntimeException('El estado del plan no permite rechazar esta solicitud.');
+                }
+                $db->table('planes_compra')->where('id', $plan['id'])->update(['estado' => 'RECHAZADO']);
+            }
+            $db->table('solicitudes_materiales')->where('id', $id)->update(['estado' => $estado,
+                'observacion' => $observacion, 'resuelto_por' => (int) session('usuario_id'), 'fecha_resolucion' => date('Y-m-d H:i:s')]);
+            ActividadService::registrar('Rechazó una solicitud de materiales', 'Solicitud #' . $id);
+            if (! $db->transStatus() || ! $db->transCommit()) {
+                throw new \RuntimeException('No se pudo resolver la solicitud.');
+            }
+        } catch (\Throwable $error) {
             $db->transRollback();
-            return redirect()->to(site_url('solicitudes'))->with('error', 'Solo se pueden resolver solicitudes pendientes.');
-        }
-        $db->table('solicitudes_materiales')->where('id', $id)->update(['estado' => $estado,
-            'observacion' => $observacion, 'resuelto_por' => (int) session('usuario_id'), 'fecha_resolucion' => date('Y-m-d H:i:s')]);
-        ActividadService::registrar($estado === 'APROBADA' ? 'Aprobó una solicitud de materiales' : 'Rechazó una solicitud de materiales', 'Solicitud #' . $id);
-        $db->transComplete();
-        if (! $db->transStatus()) {
-            throw new \RuntimeException('No se pudo resolver la solicitud.');
+            throw $error;
         }
         return redirect()->to(site_url('solicitudes/' . $id))->with('exito', 'Solicitud ' . strtolower($estado) . '.');
+    }
+
+    private function formularioCotizacion(array $solicitud, ?array $datos = null, array $errores = []): string
+    {
+        $servicio = new CotizacionSolicitudService();
+        $detalles = $servicio->detalles((int) $solicitud['id']);
+        $cotizacion = $servicio->paraSolicitud((int) $solicitud['id']);
+        if ($datos === null) {
+            $datos = ['presupuesto_id' => '', 'cantidades' => [], 'selecciones' => []];
+            $previos = array_column($cotizacion['detalles'] ?? [], null, 'producto_id');
+            foreach ($detalles as $detalle) {
+                $previo = $previos[$detalle['producto_id']] ?? [];
+                $datos['cantidades'][$detalle['id']] = $previo['consumo_estimado'] ?? $detalle['cantidad'];
+                $datos['selecciones'][$detalle['id']] = $previo['detalle_cotizacion_id'] ?? '';
+            }
+            if ($cotizacion !== null) {
+                $datos['presupuesto_id'] = db_connect()->table('planes_compra')->where('id', $cotizacion['plan_id'])->get()->getRow('presupuesto_id');
+            }
+        }
+        return view('solicitudes/cotizar', ['titulo' => 'Cotizar solicitud #' . $solicitud['id'], 'solicitud' => $solicitud,
+            'detalles' => $detalles, 'cotizacion' => $cotizacion, 'opciones' => $servicio->opciones($detalles),
+            'saldos' => (new InventarioService())->saldos(), 'datos' => $datos, 'errores' => $errores,
+            'presupuestos' => db_connect()->table('presupuestos')->orderBy('periodo', 'DESC')->get()->getResultArray()]);
     }
 
     private function buscar(int $id): array

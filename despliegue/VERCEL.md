@@ -86,3 +86,9 @@ Después publica la versión nueva y entra como administrador en **Planificació
 vendor/bin/phpunit
 python3 tests/integration/recorrido_presupuesto.py --pg-bin /ruta/a/los/binarios/de/postgresql
 ```
+
+## Integrar solicitudes con cotización y planificación
+
+Antes de publicar esta ampliación, respalda Neon y ejecuta `php spark migrate --all` con su conexión privada. La migración `20261209000002_VincularSolicitudesConPlanes` crea únicamente `cotizaciones_solicitud`; conserva los datos y las decisiones anteriores. No requiere ejecutar ningún seeder. El ayudante `php despliegue/actualizar-neon.php /ruta/privada/sipac-vercel.env` también aplica esta migración; su carga de referencias históricas es idempotente.
+
+Verifica **Solicitudes → Revisar → Cotizar y preparar plan**: compara ofertas, modifica demanda y presupuesto, guarda el borrador, revisa el impacto y aprueba o rechaza. El departamento consulta la cotización desde su propia solicitud. La aprobación emite las órdenes necesarias y conserva la evidencia; un fallo revierte toda la operación.

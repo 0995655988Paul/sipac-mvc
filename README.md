@@ -88,17 +88,22 @@ Recorrido:
 
 1. El administrador entra en **Usuarios → Crear cuenta**, indica el nombre del departamento, correo, perfil Departamento y una contraseña inicial de 12–72 caracteres con mayúscula, minúscula, número y símbolo.
 2. El departamento inicia sesión y entra en **Solicitudes → Nueva solicitud**. Selecciona de 1 a 8 productos, cantidades y una justificación.
-3. El administrador revisa la solicitud y registra **APROBADA** o **RECHAZADA**. El rechazo exige un motivo; una solicitud resuelta conserva su resolución.
-4. El departamento consulta el estado y la observación desde su cuenta.
-5. El administrador puede revisar **Usuarios → Actividad**. Se registran accesos, consultas y operaciones realizadas desde la incorporación de esta función; no se registran contraseñas ni cuerpos de formularios.
+3. El administrador abre la solicitud y elige **Cotizar y preparar plan**. Compara proveedores, precios con adicionales, disponibilidad y plazos. Puede modificar la demanda y escoger el presupuesto; la solicitud original se conserva.
+4. **Guardar y revisar plan** conserva una cotización y un plan **BORRADOR** vinculados. El mismo borrador se puede modificar sin crear planes duplicados. La compra se calcula como `max(0, demanda revisada + reserva de seguridad − existencias)`: reutiliza el cálculo de Planificación con demanda conocida, sin inventar un pronóstico. Los pendientes a tiempo conservan el valor cero del flujo actual.
+5. En la revisión del plan aparecen la cotización y el informe **Impacto de la compra**. **Aprobar solicitud y emitir órdenes** revalida ofertas, disponibilidad, precios y presupuesto; aprueba la solicitud y el plan, agrupa órdenes por proveedor y conserva la cotización y el análisis en una sola transacción. Si cambió un precio, se exige modificar y revisar el borrador antes de aprobar. Si las existencias cubren toda la demanda, no se emiten órdenes.
+6. El administrador también puede **Rechazar solicitud**, con un motivo de 10–1000 caracteres. El rechazo cierra el borrador vinculado sin comprometer presupuesto. Una solicitud resuelta y su cotización aprobada no se pueden modificar.
+7. El departamento consulta el estado, la respuesta y la cotización de su propia solicitud. Los administradores encuentran estas propuestas también en **Cotizaciones → Cotizaciones de solicitudes**. Si falta una oferta vigente, pueden registrarla desde el comparador y volver a la solicitud.
+8. El administrador puede revisar **Usuarios → Actividad**. Se registran accesos, consultas y operaciones realizadas desde la incorporación de esta función; no se registran contraseñas ni cuerpos de formularios.
 
-La aprobación de una solicitud autoriza la necesidad del departamento. La planificación de compra continúa en **Planificación** y la recepción se registra en **Inventario**. Resolver una solicitud no emite por sí mismo una orden de compra ni aumenta existencias.
+La compra solicitada usa el mismo circuito de aprobación presupuestaria que los planes independientes. Preparar una cotización no emite órdenes. La aprobación compromete presupuesto pero no registra pagos ni aumenta o entrega existencias: esos movimientos se registran por separado. Las solicitudes resueltas antes de esta integración conservan su resolución anterior y no reciben órdenes retroactivas.
 
 El filtro de acceso relee la cuenta en cada petición: un cambio de rol o desactivación afecta también a sesiones abiertas. Cambiar la contraseña invalida las sesiones con la contraseña anterior. El administrador no puede quitarse su propio rol ni desactivar su propia cuenta. Las cuentas se desactivan para preservar el historial.
 
 Los archivos principales son `app/Acciones/Usuarios.php`, `app/Acciones/Solicitudes.php`, `app/Seguridad/AuthFilter.php`, `app/Seguridad/AdminFilter.php`, `app/Calculos/ActividadService.php` y las pantallas en `app/Pantallas/usuarios/`, `app/Pantallas/solicitudes/` y `app/Pantallas/departamento/`.
 
 La migración `20261126000002_CrearSolicitudesYActividad` añade `solicitudes_materiales`, `detalles_solicitud` y `actividad_usuarios`; aprovecha el campo `usuarios.rol` existente. En una instalación existente ejecuta `php spark migrate --all` antes de usar esta versión. Conserva las cuentas, el inventario, los presupuestos y los planes existentes.
+
+La migración `20261209000002_VincularSolicitudesConPlanes` añade `cotizaciones_solicitud`: vincula de forma única una solicitud con su plan y conserva la evidencia de la cotización al aprobar. No modifica las solicitudes ni los planes anteriores. El servicio `app/Calculos/CotizacionSolicitudService.php` prepara y consulta estas propuestas. Las pruebas HTTP de departamentos comprueban modificaciones, precios cambiados, ofertas ajenas o insuficientes, presupuesto, evidencia inmutable, rollback y aprobación frente a rechazo concurrentes en PostgreSQL.
 
 ## Instalación local
 
