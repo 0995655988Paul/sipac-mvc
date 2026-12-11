@@ -9,7 +9,6 @@
     <?php if ($error !== ''): ?><p class="alerta alerta--error" role="alert"><?= esc($error) ?></p><?php endif; ?>
     <?php if ($reporte !== null): ?>
         <p class="reporte-total">Total de compras: <strong>$<?= number_format($reporte['total_mes'], 2) ?></strong></p>
-        <p class="muted small">Importe comprometido en órdenes de compra no canceladas.</p>
         <h2 class="reporte-materiales">Materiales utilizados · <?= esc($reporte['etiqueta']) ?></h2>
         <div class="table-wrap"><table class="reporte-simple">
             <thead><tr><th scope="col">Material</th><th scope="col">Cantidad</th><th scope="col">Unidad</th></tr></thead>

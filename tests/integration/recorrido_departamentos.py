@@ -403,7 +403,7 @@ def main():
             assert f'${total_reportado:,.2f}' in cuerpo
             assert 'Papel bond A4' in cuerpo
             assert 'Registrar entrada o consumo' not in cuerpo
-            assert 'Total de compras:' in cuerpo and 'Importe comprometido' in cuerpo
+            assert 'Total de compras:' in cuerpo
             assert 'Total del año' not in cuerpo and 'class="metric-grid' not in cuerpo
             artefacto('reporte-inventario.html', cuerpo)
             cuerpo, _ = admin.pedir('/inventario/reportes?mes=2031-02')
