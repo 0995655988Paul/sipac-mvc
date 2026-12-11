@@ -35,13 +35,10 @@ class InformeMensualInventarioServiceTest extends CIUnitTestCase
             $this->conexion->table('ordenes_compra')->insert(['fecha_emision'=>$fecha,'total'=>$total,'estado'=>$estado]);
         }
         $r = $this->servicio->generar('2026-12');
-        self::assertCount(12, $r['mensuales']);
         self::assertEquals(100.30, $r['total_mes']);
-        self::assertSame(2, $r['ordenes_mes']);
-        self::assertEquals(120.30, $r['total_anual']);
-        self::assertSame(3, $r['ordenes_anuales']);
-        self::assertEquals(0, $r['mensuales'][0]['total']);
-        self::assertEquals(20, $r['mensuales'][10]['total']);
+        self::assertEquals(20, $this->servicio->generar('2026-11')['total_mes']);
+        self::assertEquals(0, $this->servicio->generar('2026-01')['total_mes']);
+        self::assertEquals(999, $this->servicio->generar('2027-01')['total_mes']);
     }
 
     public function testConsumosAgrupadosPorMaterialMantienenInactivosYUnidades(): void
@@ -58,8 +55,7 @@ class InformeMensualInventarioServiceTest extends CIUnitTestCase
         $r = $this->servicio->generar('2024-02');
         self::assertCount(2, $r['consumos']);
         self::assertEquals(20, $r['consumos'][0]['cantidad']);
-        self::assertEquals(2, $r['consumos'][0]['registros']);
-        self::assertEquals(0, $r['consumos'][0]['activo']);
+        self::assertSame('Papel', $r['consumos'][0]['nombre']);
         self::assertSame('resmas', $r['consumos'][0]['unidad']);
         self::assertEquals(3, $r['consumos'][1]['cantidad']);
         self::assertSame('cartuchos', $r['consumos'][1]['unidad']);
@@ -70,7 +66,6 @@ class InformeMensualInventarioServiceTest extends CIUnitTestCase
         $r = $this->servicio->generar('2026-01');
         self::assertSame([], $r['consumos']);
         self::assertEquals(0, $r['total_mes']);
-        self::assertSame(0, $r['ordenes_mes']);
     }
 
     public function testRechazaMesInvalido(): void

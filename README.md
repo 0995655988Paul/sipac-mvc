@@ -197,6 +197,6 @@ Las guías de [HelioHost](despliegue/LEEME.md) y [alwaysdata](despliegue/ALWAYSD
 
 ## Reportes mensuales de inventario
 
-En **Inventario → Reportes mensuales**, el administrador elige un mes. El reporte muestra las compras de los doce meses de ese año y el consumo del mes seleccionado por producto y unidad. Los importes se suman desde las cabeceras de órdenes no canceladas según `fecha_emision`; representan compromisos de compra, no pagos realizados. El consumo incluye solo movimientos de tipo `consumo` según su fecha, conserva productos inactivos y no suma unidades distintas entre sí. No utiliza referencias históricas simuladas.
+En **Inventario → Reportes mensuales**, el administrador elige un mes. La pantalla básica muestra un selector de mes, un total de compras y una tabla de material, cantidad utilizada y unidad. Los importes se suman desde las cabeceras de órdenes no canceladas según `fecha_emision`; representan compromisos de compra, no pagos realizados. El consumo incluye solo movimientos de tipo `consumo` según su fecha, conserva productos inactivos y no suma unidades distintas entre sí. No utiliza referencias históricas simuladas.
 
 La pantalla está separada de **Movimientos y existencias**. El cambio consulta tablas existentes y no necesita migraciones ni seeders. La lógica está en `app/Calculos/InformeMensualInventarioService.php`.

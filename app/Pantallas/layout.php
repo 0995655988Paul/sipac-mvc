@@ -1,7 +1,7 @@
 <?php $esAdmin = \App\Seguridad\Permisos::esAdministrador(); ?>
 <!doctype html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= esc($titulo) ?> · SIPAC</title><link rel="stylesheet" href="<?= esc(base_url('css/sipac.css?v=11'), 'attr') ?>"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?= esc($titulo) ?> · SIPAC</title><link rel="stylesheet" href="<?= esc(base_url('css/sipac.css?v=12'), 'attr') ?>"></head>
 <body class="app">
 <header class="topbar">
     <a class="brand" href="<?= esc(site_url('panel'), 'attr') ?>"><span><strong>SIPAC</strong><small>Administración de compras</small></span></a>

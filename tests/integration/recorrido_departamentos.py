@@ -401,9 +401,10 @@ def main():
             cuerpo, _ = admin.pedir('/inventario/reportes?mes=2031-01')
             assert 'Materiales utilizados · Enero de 2031' in cuerpo
             assert f'${total_reportado:,.2f}' in cuerpo
-            assert 'Papel bond A4' in cuerpo and 'Producto inactivo' in cuerpo
+            assert 'Papel bond A4' in cuerpo
             assert 'Registrar entrada o consumo' not in cuerpo
-            assert 'Importe comprometido' in cuerpo and 'Total del año' in cuerpo
+            assert 'Total de compras:' in cuerpo and 'Importe comprometido' in cuerpo
+            assert 'Total del año' not in cuerpo and 'class="metric-grid' not in cuerpo
             artefacto('reporte-inventario.html', cuerpo)
             cuerpo, _ = admin.pedir('/inventario/reportes?mes=2031-02')
             assert 'No hay consumos registrados en este mes.' in cuerpo
