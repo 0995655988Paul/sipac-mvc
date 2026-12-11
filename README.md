@@ -194,3 +194,9 @@ La aplicación está publicada en [Vercel](https://sipac-mvc.vercel.app/) con un
 Para incorporar departamentos en una base existente, primero construye la imagen actualizada y ejecuta únicamente las migraciones con la conexión de esa base; después publica el código. La carga inicial de datos no se repite para actualizar. El registro público permanece deshabilitado en Vercel; los administradores crean las cuentas de los departamentos desde Usuarios.
 
 Las guías de [HelioHost](despliegue/LEEME.md) y [alwaysdata](despliegue/ALWAYSDATA.md), y el paquete `bash despliegue/preparar-paquete.sh`, se conservan como alternativas con SQLite.
+
+## Reportes mensuales de inventario
+
+En **Inventario → Reportes mensuales**, el administrador elige un mes. El reporte muestra las compras de los doce meses de ese año y el consumo del mes seleccionado por producto y unidad. Los importes se suman desde las cabeceras de órdenes no canceladas según `fecha_emision`; representan compromisos de compra, no pagos realizados. El consumo incluye solo movimientos de tipo `consumo` según su fecha, conserva productos inactivos y no suma unidades distintas entre sí. No utiliza referencias históricas simuladas.
+
+La pantalla está separada de **Movimientos y existencias**. El cambio consulta tablas existentes y no necesita migraciones ni seeders. La lógica está en `app/Calculos/InformeMensualInventarioService.php`.

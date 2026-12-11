@@ -6,6 +6,7 @@ use App\Datos\MovimientoInventarioModel;
 use App\Datos\ProductoModel;
 use App\Calculos\InventarioService;
 use App\Calculos\ActividadService;
+use App\Calculos\InformeMensualInventarioService;
 
 class Inventario extends BaseController
 {
@@ -15,6 +16,23 @@ class Inventario extends BaseController
         $movimientos = $db->table('movimientos_inventario m')->select('m.*,p.codigo,p.nombre,u.nombre AS usuario')
             ->join('productos p', 'p.id = m.producto_id')->join('usuarios u', 'u.id = m.usuario_id')->where('p.activo', true)->orderBy('m.id', 'DESC')->limit(30)->get()->getResultArray();
         return view('inventario/index', ['titulo' => 'Inventario', 'productos' => (new ProductoModel())->where('activo', true)->orderBy('nombre')->findAll(), 'saldos' => (new InventarioService())->saldos(), 'movimientos' => $movimientos, 'errores' => []]);
+    }
+
+    public function reportes()
+    {
+        $entrada = $this->request->getGet('mes');
+        $mes = $entrada === null ? date('Y-m') : (is_string($entrada) ? trim($entrada) : '');
+        $reporte = null;
+        $error = '';
+        try {
+            $reporte = (new InformeMensualInventarioService())->generar($mes);
+        } catch (\InvalidArgumentException $excepcion) {
+            $this->response->setStatusCode(422);
+            $error = $excepcion->getMessage();
+            $mes = '';
+        }
+        return view('inventario/reportes', ['titulo' => 'Reportes mensuales de inventario',
+            'mes' => $mes, 'reporte' => $reporte, 'error' => $error]);
     }
 
     public function guardarMovimiento()

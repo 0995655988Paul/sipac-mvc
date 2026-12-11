@@ -128,7 +128,7 @@ def main():
             admin = Cliente()
             admin.login(entorno['SIPAC_ADMIN_CORREO'], entorno['SIPAC_ADMIN_CLAVE'])
             for ruta in ['/usuarios', '/usuarios/nuevo', '/usuarios/1/editar', '/usuarios/1/actividad', '/solicitudes',
-                         '/solicitudes/nueva', '/productos', '/inventario', '/proveedores', '/cotizaciones', '/presupuestos', '/planificacion']:
+                         '/solicitudes/nueva', '/productos', '/inventario', '/inventario/reportes', '/proveedores', '/cotizaciones', '/presupuestos', '/planificacion']:
                 admin.pedir(ruta)
 
             clave = 'Departamento-Prueba-2026!' + secrets.token_hex(4)
@@ -154,7 +154,7 @@ def main():
             assert 'MI DEPARTAMENTO' in cuerpo and 'Secretaría' in cuerpo
             cuerpo, _ = secretaria.pedir('/productos')
             assert '/productos/nuevo' not in cuerpo and '/productos/1/editar' not in cuerpo
-            for ruta in ['/usuarios', '/usuarios/nuevo', '/usuarios/1/editar', '/usuarios/1/actividad', '/inventario',
+            for ruta in ['/usuarios', '/usuarios/nuevo', '/usuarios/1/editar', '/usuarios/1/actividad', '/inventario', '/inventario/reportes',
                          '/proveedores', '/cotizaciones', '/presupuestos', '/planificacion', '/planificacion/nueva', '/productos/nuevo',
                          f'/solicitudes/{1}/cotizar', '/api/productos/2/cotizaciones']:
                 secretaria.pedir(ruta, estado=403)
@@ -391,6 +391,26 @@ def main():
             eventos = sql('SELECT detalle FROM actividad_usuarios')
             assert clave not in eventos and nueva_clave not in eventos and entorno['SIPAC_ADMIN_CLAVE'] not in eventos
             assert int(sql('SELECT COUNT(*) FROM actividad_usuarios')) > 20
+            # Reportes mensuales: fechas reales, cancelaciones y consumos por producto.
+            sql("UPDATE ordenes_compra SET fecha_emision='2031-01-31'")
+            primera_orden = sql('SELECT MIN(id) FROM ordenes_compra')
+            sql(f"UPDATE ordenes_compra SET estado='CANCELADA' WHERE id={primera_orden}")
+            sql("UPDATE movimientos_inventario SET fecha='2031-01-31' WHERE tipo='consumo'")
+            sql('UPDATE productos SET activo=false WHERE id=2')
+            total_reportado = float(sql("SELECT COALESCE(SUM(total),0) FROM ordenes_compra WHERE estado<>'CANCELADA'"))
+            cuerpo, _ = admin.pedir('/inventario/reportes?mes=2031-01')
+            assert 'Materiales utilizados · Enero de 2031' in cuerpo
+            assert f'${total_reportado:,.2f}' in cuerpo
+            assert 'Papel bond A4' in cuerpo and 'Producto inactivo' in cuerpo
+            assert 'Registrar entrada o consumo' not in cuerpo
+            assert 'Importe comprometido' in cuerpo and 'Total del año' in cuerpo
+            artefacto('reporte-inventario.html', cuerpo)
+            cuerpo, _ = admin.pedir('/inventario/reportes?mes=2031-02')
+            assert 'No hay consumos registrados en este mes.' in cuerpo
+            admin.pedir('/inventario/reportes?mes=2031-13', estado=422)
+            admin.pedir('/inventario/reportes?mes[]=2031-01', estado=422)
+            sistemas.pedir('/inventario/reportes', estado=403)
+            print('OK: reporte mensual, totales, meses sin datos, filtro y permisos.')
             print('OK: ' + ('PostgreSQL' if pg else 'SQLite') + ': permisos, solicitudes, comparación, edición sin duplicados, presupuesto, órdenes, cotización inmutable, rechazo, rollback y cuentas.')
         except Exception:
             if (carpeta / 'php.log').exists():

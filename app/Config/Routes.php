@@ -51,6 +51,7 @@ $routes->group('', ['filter' => ['auth', 'csrf', 'actividad']], static function 
         $routes->post('cotizaciones/guardar', 'Cotizaciones::guardar');
 
         $routes->get('inventario', 'Inventario::index');
+        $routes->get('inventario/reportes', 'Inventario::reportes');
         $routes->post('inventario/movimientos/guardar', 'Inventario::guardarMovimiento');
 
         $routes->get('planificacion', 'Planificacion::index');
